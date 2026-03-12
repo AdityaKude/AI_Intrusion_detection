@@ -128,19 +128,19 @@ In order to develop a robust and effective Network Intrusion Detection System (N
 
 	Features in this category provide basic information about each network connection. This includes details such as the duration of the connection, the type of protocol used, the network service accessed, and the status of the connection. Analyzing these features helps in understanding the general behavior of the network traffic and aids in the initial filtering of benign connections.
 
-	![Screenshot 2023-10-31 171749](https://github.com/mohammedAcheddad/AI-Based-Network-IDS_ML-DL/assets/105829473/658751ac-125d-405b-b82e-95015e28ace7)
+	![Screenshot 2023-10-31 171749](https://github.com/AdityaKude/AI-Based-Network-IDS_ML-DL/assets/105829473/658751ac-125d-405b-b82e-95015e28ace7)
 
 *  ***Connection Content***
 	
 	These features delve deeper into the content and characteristics of the network connections. They provide insights into the payload and the nature of the connection, highlighting aspects like urgent data packets, failed login attempts, and file creation operations. Analyzing these features is crucial for identifying malicious activities that exploit vulnerabilities in the network services.
 
-	![Screenshot 2023-10-31 171823](https://github.com/mohammedAcheddad/AI-Based-Network-IDS_ML-DL/assets/105829473/9c5cd334-a2b0-4311-bc78-0b22fd030a02)
+	![Screenshot 2023-10-31 171823](https://github.com/AdityaKude/AI-Based-Network-IDS_ML-DL/assets/105829473/9c5cd334-a2b0-4311-bc78-0b22fd030a02)
 
 *  ***Traffic Information***
 
 	Traffic information features help in understanding the patterns and trends in the network traffic. They provide statistics related to the rate of certain types of errors, the number of connections to the same host or service, and the distribution of service access across different hosts. These features are vital for detecting distributed attacks and network scans.
 
-	![Screenshot 2023-10-31 171911](https://github.com/mohammedAcheddad/AI-Based-Network-IDS_ML-DL/assets/105829473/57c69f04-804f-497f-b38e-2dd65ba0de9b)
+	![Screenshot 2023-10-31 171911](https://github.com/AdityaKude/AI-Based-Network-IDS_ML-DL/assets/105829473/57c69f04-804f-497f-b38e-2dd65ba0de9b)
 
 ### Output Label
 
@@ -220,7 +220,7 @@ We've only covered CNN yet.
 
 The confusion matrix is a crucial metric for evaluating the accuracy of a classification model. It helps in understanding the model's performance in terms of true positives, true negatives, false positives, and false negatives.
 
-![image](https://github.com/mohammedAcheddad/AI-Based-Network-IDS_ML-DL/assets/105829473/4ace7975-6720-4cce-99ef-505d9dad55b8)
+![image](https://github.com/AdityaKude/AI-Based-Network-IDS_ML-DL/assets/105829473/4ace7975-6720-4cce-99ef-505d9dad55b8)
 
 - **True Positives (TP)**: The model correctly predicted the positive class.
 - **True Negatives (TN)**: The model correctly predicted the negative class.
@@ -293,7 +293,7 @@ We've only covered CNN yet
 
 #### Confusion Matrix Analysis
 
-![image](https://github.com/mohammedAcheddad/AI-Based-Network-IDS_ML-DL/assets/105829473/d24c3c8c-d57e-4fa9-bc38-ee84054e2b3d)
+![image](https://github.com/AdityaKude/AI-Based-Network-IDS_ML-DL/assets/105829473/d24c3c8c-d57e-4fa9-bc38-ee84054e2b3d)
 
 
 The confusion matrix is a performance measurement for machine learning classification. It is extremely useful for measuring recall, precision, specificity, accuracy, and most importantly, AUC-ROC curves. The provided matrix includes the following classes: 'normal', **DoS**, **Probe**, **R2L**, and **U2R**.
@@ -400,11 +400,11 @@ In conclusion, this project lays the foundation for adaptive and sophisticated i
 ## License
 This project is licensed under the [MIT License](./LICENSE).
 
-© 2025 Mohammed Ali Cheddad.  
+© 2025 Aditya Kude.  
 Please cite this repository if used in academic or research work:
 
-> Cheddad, M.A. (2025). *AI-Based-Network-IDS_ML-DL: Machine and Deep Learning Models for Intrusion Detection Systems.*  
-> GitHub: https://github.com/mohammedAcheddad/AI-Based-Network-IDS_ML-DL
+> Kude, A. (2025). *AI-Based-Network-IDS_ML-DL: Machine and Deep Learning Models for Intrusion Detection Systems.*  
+> GitHub: https://github.com/AdityaKude/AI-Based-Network-IDS_ML-DL
 
 
 ---
@@ -413,17 +413,17 @@ Please cite this repository if used in academic or research work:
 
 If you use this repository in your research, please cite:
 
-> Cheddad, M.A. (2025). *AI-Based-Network-IDS_ML-DL: Machine and Deep Learning Models for Intrusion Detection Systems.*  
+> Kude, A. (2025). *AI-Based-Network-IDS_ML-DL: Machine and Deep Learning Models for Intrusion Detection Systems.*  
 > Zenodo. [https://doi.org/10.5281/zenodo.17488850](https://doi.org/10.5281/zenodo.17488850)
 
 **BibTeX:**
 ```bibtex
-@software{cheddad2025ids,
-  author    = {Mohammed A. Cheddad},
+@software{kude2025ids,
+  author    = {Aditya Kude},
   title     = {AI-Based-Network-IDS\_ML-DL: Machine and Deep Learning Models for Intrusion Detection Systems},
   year      = {2025},
   publisher = {Zenodo},
   doi       = {10.5281/zenodo.17488850},
-  url       = {https://github.com/mohammedAcheddad/AI-Based-Network-IDS_ML-DL}
+  url       = {https://github.com/AdityaKude/AI-Based-Network-IDS_ML-DL}
 }
 ```
