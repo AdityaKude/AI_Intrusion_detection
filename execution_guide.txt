@@ -1,0 +1,77 @@
+# =========================================================================================
+# Execution Methods for AI-NIDS Sentinel Project
+# =========================================================================================
+# This document contains the commands and steps required to run all components of the 
+# Network Intrusion Detection System (NIDS) project.
+# 
+# IMPORTANT: All commands below should be run from the main project folder in your terminal:
+# C:\Users\kudea\OneDrive\Desktop\Major\AI-Based-Network-IDS_ML-DL
+# =========================================================================================
+
+# -----------------------------------------------------------------------------------------
+# 1. RUN THE LIVE DASHBOARD (The Main Application)
+# -----------------------------------------------------------------------------------------
+# This boots up the Flask Web API and starts analyzing network traffic (or starts the 
+# traffic simulator if native capture is unavailable). It uses the pre-trained Multi-Class 
+# Random Forest Model to categorize anomalies into exact attacks (DoS, Probe, U2R, R2L).
+
+# Step 1: Ensure you are in the project folder and activate your virtual environment
+.\venv\Scripts\activate
+
+# Step 2: Start the Flask Server
+python app.py
+
+# Step 3: Open your web browser (Chrome, Edge) and go to:
+# http://127.0.0.1:5000
+
+# Step 4: Click the "Start Capture" button on the top right
+# To stop: Press `Ctrl + C` in the terminal holding the server.
+
+
+# -----------------------------------------------------------------------------------------
+# 2. RE-TRAINING THE MODELS FROM SCRATCH
+# -----------------------------------------------------------------------------------------
+# If you make changes to the dataset, alter the AI logic, or just want to overwrite the 
+# existing `.pkl` model files with newly trained brains, run these commands:
+
+# A) Train the exact 5-Class Random Forest Model used by the Live Dashboard
+python train_multiclass_rf.py
+# (This script loads KDDTrain+.txt, maps specific vulnerabilities to the 5 main NSL-KDD 
+# categories, encodes the strings, and updates the `rf_model_multi.pkl` & scaler files)
+
+# B) Train and display Deep Learning and standard Machine Learning metrics (Binary)
+# (Visualizes Neural Network accuracy vs Random Forest/Decision Trees on Normal/Attack sorting)
+python BinaryPrediction.py
+
+# C) Train and display Deep Learning metrics (Multi-Class 5 categories)
+python MulticlassPrediction.py
+
+
+# -----------------------------------------------------------------------------------------
+# 3. RUNNING JUPYTER NOTEBOOKS (For Research & Visualizations)
+# -----------------------------------------------------------------------------------------
+# If you want to dive into the raw data, see the pie charts showing protocol distributions, 
+# or look at the step-by-step confusion matrices comparing different algorithms:
+
+# Step 1: Start the Jupyter Server
+jupyter notebook
+
+# Step 2: A browser window will open automatically. Click on either:
+# - BinaryPrediction.ipynb (Binary classification research)
+# - MulticlassPrediction.ipynb (Multi-class classification research)
+
+# Step 3: Inside the notebook, click "Cell" -> "Run All" at the top to execute the code.
+
+
+# -----------------------------------------------------------------------------------------
+# 4. DEPLOYING WITH DOCKER (For Production)
+# -----------------------------------------------------------------------------------------
+# If you want to package this entire project into a container to run on any machine or server:
+
+# Step 1: Build the Docker Image
+docker build -t ai-nids-dashboard .
+
+# Step 2: Run the Docker Container on port 5000
+docker run -p 5000:5000 ai-nids-dashboard
+
+# You can then access the dashboard at http://127.0.0.1:5000 just like the Python execution.

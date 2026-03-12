@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live NIDS Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --bg-card: rgba(30, 41, 59, 0.7);
+            --primary: #3b82f6;
+            --secondary: #8b5cf6;
+            --accent: #10b981;
+            --danger: #ef4444;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            min-height: 100vh;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.15) 0%, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(139, 92, 246, 0.15) 0%, transparent 50%);
+            padding: 2rem;
+            overflow-x: hidden;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(to right, #60a5fa, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -1px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+        }
+
+        button {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 0.85rem;
+        }
+
+        .btn-toggle {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);
+        }
+
+        .btn-toggle:hover {
+            background: #2563eb;
+            transform: translateY(-2px);
+        }
+
+        .btn-toggle.active {
+            background: var(--danger);
+            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.4);
+            animation: pulse 2s infinite;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .card {
+            background: var(--bg-card);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 1.5rem;
+            transition: transform 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .card-header {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 0.5rem;
+        }
+
+        .card-value {
+            font-size: 2.5rem;
+            font-weight: 800;
+        }
+
+        .value-normal { color: var(--accent); }
+        .value-attack { color: var(--danger); }
+        
+        .main-content {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 900px) {
+            .main-content { grid-template-columns: 1fr; }
+        }
+
+        .logs-container {
+            background: var(--bg-card);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 1.5rem;
+            height: 500px;
+            overflow-y: auto;
+        }
+
+        .logs-container::-webkit-scrollbar {
+            width: 8px;
+        }
+        .logs-container::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.2);
+            border-radius: 4px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            text-align: left;
+            padding: 1rem;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            position: sticky;
+            top: 0;
+            background: rgba(30, 41, 59, 0.95);
+            z-index: 10;
+        }
+
+        td {
+            padding: 1rem;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            font-size: 0.95rem;
+        }
+
+        tr {
+            transition: background 0.2s;
+        }
+        tr:hover { background: rgba(255,255,255,0.02); }
+
+        .badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .badge-normal { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); }
+        .badge-attack { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
+
+        .row-attack {
+            background: linear-gradient(90deg, rgba(239, 68, 68, 0.1) 0%, transparent 50%);
+        }
+        
+        .row-attack:hover {
+            background: linear-gradient(90deg, rgba(239, 68, 68, 0.15) 0%, transparent 50%);
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        .protocol-bars {
+            margin-top: 1.5rem;
+        }
+
+        .proto-bar {
+            margin-bottom: 1rem;
+        }
+        
+        .proto-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.3rem;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        .bar-bg {
+            width: 100%;
+            height: 8px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+
+        .api-tester {
+            margin-top: 2rem;
+        }
+        .api-tester input {
+            background: rgba(0,0,0,0.2);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: white;
+            padding: 0.5rem;
+            border-radius: 4px;
+            margin: 0.5rem 0;
+            width: 100%;
+            outline: none;
+        }
+        .api-tester input:focus { border-color: var(--primary); }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>AI-NIDS Sentinel</h1>
+        <div class="controls">
+            <button class="btn-toggle" id="toggleCaptureBtn" onclick="toggleCapture()">Start Capture</button>
+        </div>
+    </header>
+
+    <div class="dashboard-grid">
+        <div class="card">
+            <div class="card-header">Total Packets Evaluated</div>
+            <div class="card-value" id="valTotal">0</div>
+        </div>
+        <div class="card">
+            <div class="card-header">Normal Traffic</div>
+            <div class="card-value value-normal" id="valNormal">0</div>
+        </div>
+        <div class="card">
+            <div class="card-header">Anomalies Detected</div>
+            <div class="card-value value-attack" id="valAttack">0</div>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="logs-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Source</th>
+                        <th>Destination</th>
+                        <th>Protocol</th>
+                        <th>Length</th>
+                        <th>Detection</th>
+                    </tr>
+                </thead>
+                <tbody id="logsTableBody">
+                    <!-- Logs will appear here dynamically -->
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h3 style="margin-bottom:1rem;">Protocol Distribution</h3>
+            <div class="protocol-bars">
+                <div class="proto-bar">
+                    <div class="proto-label"><span>TCP</span><span id="lblTcp">0</span></div>
+                    <div class="bar-bg"><div class="bar-fill" id="barTcp" style="width: 0%"></div></div>
+                </div>
+                <div class="proto-bar">
+                    <div class="proto-label"><span>UDP</span><span id="lblUdp">0</span></div>
+                    <div class="bar-bg"><div class="bar-fill" id="barUdp" style="background:linear-gradient(90deg, #10b981, #059669); width: 0%"></div></div>
+                </div>
+                <div class="proto-bar">
+                    <div class="proto-label"><span>ICMP</span><span id="lblIcmp">0</span></div>
+                    <div class="bar-bg"><div class="bar-fill" id="barIcmp" style="background:linear-gradient(90deg, #f59e0b, #d97706); width: 0%"></div></div>
+                </div>
+            </div>
+            
+            <div class="api-tester">
+                <h3 style="margin-bottom:1rem; font-size:1.1rem">Test API Endpoint</h3>
+                <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:1rem;">Send custom packet feature payload to /api/predict</p>
+                <div style="background: rgba(0,0,0,0.3); padding:0.5rem; border-radius:8px; font-family:monospace; font-size:0.8rem; color:#60a5fa; overflow:hidden">
+                    POST /api/predict<br>{ "duration": 0, "protocol_type": "tcp", "service": "http", ... }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let isCaptureActive = false;
+
+        async function toggleCapture() {
+            isCaptureActive = !isCaptureActive;
+            const btn = document.getElementById("toggleCaptureBtn");
+            
+            if(isCaptureActive) {
+                btn.classList.add("active");
+                btn.innerText = "Stop Capture";
+            } else {
+                btn.classList.remove("active");
+                btn.innerText = "Start Capture";
+            }
+
+            await fetch("/api/toggle_capture", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({active: isCaptureActive})
+            });
+        }
+
+        async function pollData() {
+            try {
+                const res = await fetch("/api/live_stats");
+                const data = await res.json();
+                
+                // Update Cards
+                document.getElementById("valTotal").innerText = data.stats.total_captured.toLocaleString();
+                document.getElementById("valNormal").innerText = data.stats.normal_traffic.toLocaleString();
+                document.getElementById("valAttack").innerText = data.stats.attacks_detected.toLocaleString();
+
+                // Update Protocols
+                const totalProtos = data.stats.protocol_distribution.tcp + data.stats.protocol_distribution.udp + data.stats.protocol_distribution.icmp;
+                if(totalProtos > 0) {
+                    const tcpPct = (data.stats.protocol_distribution.tcp / totalProtos) * 100;
+                    const udpPct = (data.stats.protocol_distribution.udp / totalProtos) * 100;
+                    const icmpPct = (data.stats.protocol_distribution.icmp / totalProtos) * 100;
+
+                    document.getElementById("lblTcp").innerText = data.stats.protocol_distribution.tcp;
+                    document.getElementById("barTcp").style.width = tcpPct + "%";
+                    
+                    document.getElementById("lblUdp").innerText = data.stats.protocol_distribution.udp;
+                    document.getElementById("barUdp").style.width = udpPct + "%";
+
+                    document.getElementById("lblIcmp").innerText = data.stats.protocol_distribution.icmp;
+                    document.getElementById("barIcmp").style.width = icmpPct + "%";
+                }
+
+                // Update Table
+                const tbody = document.getElementById("logsTableBody");
+                tbody.innerHTML = "";
+                data.recent_logs.forEach(log => {
+                    const rowClassName = log.is_attack ? 'row-attack' : '';
+                    const badgeClass = log.is_attack ? 'badge-attack' : 'badge-normal';
+                    
+                    let tr = document.createElement("tr");
+                    tr.className = rowClassName;
+                    tr.innerHTML = `
+                        <td>${log.timestamp}</td>
+                        <td>${log.source}</td>
+                        <td>${log.destination}</td>
+                        <td><span style="font-family:monospace; color:#cbd5e1">${log.protocol}</span></td>
+                        <td>${log.length} B</td>
+                        <td><span class="badge ${badgeClass}">${log.prediction}</span></td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+            } catch (err) {
+                console.error("Error fetching stats:", err);
+            }
+        }
+
+        setInterval(pollData, 1000); // Poll every 1 second
+    </script>
+</body>
+</html>
