@@ -421,7 +421,7 @@ If you use this repository in your research, please cite:
 @software{kude2026ids,
   author    = {Aditya Kude},
   title     = {AI-Based-Network-IDS\_ML-DL: Machine and Deep Learning Models for Intrusion Detection Systems},
-  year      = {2025},
+  year      = {2026},
   publisher = {Zenodo},
   doi       = 
   url       = {https://github.com/AdityaKude/AI-Based-Network-IDS_ML-DL}
