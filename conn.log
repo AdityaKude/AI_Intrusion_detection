@@ -1,0 +1,17 @@
+#separator \x09
+#set_separator	,
+#empty_field	(empty)
+#unset_field	-
+#path	conn
+#open	2026-03-21-17-23-53
+#fields	ts	uid	id.orig_h	id.orig_p	id.resp_h	id.resp_p	proto	service	duration	orig_bytes	resp_bytes	conn_state	local_orig	local_resp	missed_bytes	history	orig_pkts	orig_ip_bytes	resp_pkts	resp_ip_bytes	tunnel_parents	ip_proto
+#types	time	string	addr	port	addr	port	enum	string	interval	count	count	string	bool	bool	count	string	count	count	count	count	set[string]	count
+1774113773.153578	C4jyDo2lhgZha34KY	192.168.13.141	39040	185.125.190.57	123	udp	ntp	0.309867	48	48	SF	T	F	0	Dd	1	76	1	76	-	17
+1774113807.614171	C60RXm4yBB9bg9Tvm3	192.168.13.141	36703	185.125.190.57	123	udp	ntp	0.246494	48	48	SF	T	F	0	Dd	1	76	1	76	-	17
+1774113841.835222	CE0y012YmqBbECn5Z1	192.168.13.141	55232	185.125.190.57	123	udp	ntp	15.760691	96	48	SF	T	F	0	Dd	2	152	1	76	-	17
+1774113892.487064	CNLzc41rYgibFpSsPb	192.168.13.141	33232	185.125.190.57	123	udp	ntp	0.352906	48	48	SF	T	F	0	Dd	1	76	1	76	-	17
+1774113926.951461	CoHMrC3sRft0S3nZi	192.168.13.141	46951	185.125.190.57	123	udp	ntp	0.291082	48	48	SF	T	F	0	Dd	1	76	1	76	-	17
+1774113961.432175	CJWgBInYXaTZQsSCa	192.168.13.141	34541	185.125.190.57	123	udp	ntp	0.242168	48	48	SF	T	F	0	Dd	1	76	1	76	-	17
+1774114030.293382	C1uMQE16rlKk5BKAe3	192.168.13.141	49189	185.125.190.57	123	udp	ntp	0.251304	48	48	SF	T	F	0	Dd	1	76	1	76	-	17
+1774113995.676687	CyPPcx1xMz0fy2i9wd	192.168.13.141	38380	185.125.190.57	123	udp	ntp	0.412007	48	48	SF	T	F	0	Dd	1	76	1	76	-	17
+#close	2026-03-21-17-27-14

@@ -397,6 +397,10 @@ While the presented results showcase promising performance, the ongoing challeng
 In conclusion, this project lays the foundation for adaptive and sophisticated intrusion detection systems, contributing to the ongoing efforts to enhance cybersecurity in an ever-evolving digital landscape.
 
 
+## Acknowledgement
+This project was developed as part of a Network Intrusion Detection System study.
+Some ideas were inspired by the AI-Based-Network-IDS_ML-DL project.
+
 ## License
 This project is licensed under the [MIT License](./LICENSE).
 
@@ -427,3 +431,37 @@ If you use this repository in your research, please cite:
   url       = {https://github.com/AdityaKude/AI-Based-Network-IDS_ML-DL}
 }
 ```
+
+21-03-2026
+Here is the complete, end-to-end technical explanation of exactly how our newly upgraded **Zeek-Integrated Network Intrusion Detection System** works, broken down step-by-step:
+
+### 1. The Enterprise Sniffer (Zeek in Linux)
+Unlike basic packet sniffers (which just look at raw bytes), **Zeek** is a "Stateful Packet Inspection" engine. When you run `sudo zeek -C -i eth0`, it actively monitors the physical network card. It watches entire conversations (like the 3-way TCP handshake) from start to finish. Once a connection ends, Zeek summarizes that entire conversation and writes a highly detailed, localized log entry into `conn.log` (including the protocol, duration, total bytes, and connection flags like `REJ` or `S0`).
+
+### 2. The Real-Time File Tracker (Python's "Tailer")
+Over in Windows, our new [zeek_nids.py](cci:7://file:///c:/Users/kudea/OneDrive/Desktop/Major/AI-Based-Network-IDS_ML-DL/zeek_nids.py:0:0-0:0) script runs a background daemon thread that executes the [follow_zeek_log()](cci:1://file:///c:/Users/kudea/OneDrive/Desktop/Major/AI-Based-Network-IDS_ML-DL/zeek_nids.py:111:0-122:22) function. This function sits precisely at the bottom of the `conn.log` file. The exact millisecond Zeek (in Ubuntu) saves a new connection to that file, Python reads the new line and ingests it. 
+
+### 3. The Stateful Memory Window (The "Feature Engineer")
+our Machine Learning model was trained on the **NSL-KDD Dataset**, which requires exactly 41 highly specific features—many of which are behavioral (e.g., "How many times did this IP connect in the last 2 seconds?"). A single Zeek line doesn't have this information. 
+To fix this, the script runs the [ZeekStatefulExtractor](cci:2://file:///c:/Users/kudea/OneDrive/Desktop/Major/AI-Based-Network-IDS_ML-DL/zeek_nids.py:27:0-97:29) class:
+* It maintains a live "sliding memory queue" restricted to exactly the **last 2.0 seconds** of network traffic.
+* Whenever a new connection arrives, it drops the old ones and calculates live mathematical statistics across the remaining queue. It natively calculates `count`, `srv_count`, `serror_rate` (SYN error rate), and `rerror_rate` right on the fly, perfectly mirroring KDD dataset structures!
+
+### 4. The Data Translators (Encoders & Scalers)
+AI models only understand numbers. Before the newly engineered 41-feature dictionary reaches the AI, it passes through [live_preprocess()](cci:1://file:///c:/Users/kudea/OneDrive/Desktop/Major/AI-Based-Network-IDS_ML-DL/zeek_nids.py:99:0-109:20):
+* **One-Hot Encoder ([encoder_multi.pkl](cci:7://file:///c:/Users/kudea/OneDrive/Desktop/Major/AI-Based-Network-IDS_ML-DL/encoder_multi.pkl:0:0-0:0))**: Catches categorical words (like `TCP`, `http`, or `SF`) and expands them into a massive array of 1s and 0s. 
+* **Robust Scaler ([scaler_multi.pkl](cci:7://file:///c:/Users/kudea/OneDrive/Desktop/Major/AI-Based-Network-IDS_ML-DL/scaler_multi.pkl:0:0-0:0))**: Takes large numerical columns (like `src_bytes` passing 10,000) and shrinks them down into clean, proportionate decimals (usually between 0.0 and 1.0) so large numbers don't overwhelm the algorithm.
+
+### 5. The Machine Learning Brain (Random Forest)
+This perfectly formatted array of purely mathematical data is instantly fed into [rf_model_multi.pkl](cci:7://file:///c:/Users/kudea/OneDrive/Desktop/Major/AI-Based-Network-IDS_ML-DL/rf_model_multi.pkl:0:0-0:0).
+The Random Forest operates by passing those numbers through hundreds of individual "Decision Trees" simultaneously. The trees check the exact behavior of the connection compared against the NSL-KDD dataset we trained it on. 
+* If the statistics match normal internet browsing, the trees output `"Normal"`.
+* If the time-window statistics catch a massive spike of identically sized connections with `S0` broken connection flags, it matches a Denial of Service profile, and the trees output `"DoS"`. 
+
+### 6. The User Interface & API (The "Broadcaster")
+The instant the AI tags the packet, the result is saved to a `live_logs` memory queue (which deletes old logs to keep our computer's RAM free). 
+* our Python **Flask** framework holds a door open at `/api/live_stats`. 
+* The beautiful HTML/Javascript dashboard running in our browser (`index.html`) reaches out through that door several times every second and asks: *"Do you have new Zeek packets?"*
+* The Flask server instantly replies with the JSON package containing our latest AI predictions. The JavaScript clears the old table, loops through the new JSON, and draws the rows on our screen—explicitly painting any malicious attacks in bright red!
+
+**The Result:** A true, highly advanced, native enterprise NIDS that perfectly marries Linux Network Engineering (Zeek) with robust Data Science!
