@@ -404,10 +404,10 @@ Some ideas were inspired by the AI-Based-Network-IDS_ML-DL project.
 ## License
 This project is licensed under the [MIT License](./LICENSE).
 
-© 2025 Aditya Kude.  
+© 2026 Aditya Kude.  
 Please cite this repository if used in academic or research work:
 
-> Kude, A. (2025). *AI-Based-Network-IDS_ML-DL: Machine and Deep Learning Models for Intrusion Detection Systems.*  
+> Kude, A. (2026). *AI-Based-Network-IDS_ML-DL: Machine and Deep Learning Models for Intrusion Detection Systems.*  
 > GitHub: https://github.com/AdityaKude/AI-Based-Network-IDS_ML-DL
 
 
@@ -418,16 +418,16 @@ Please cite this repository if used in academic or research work:
 If you use this repository in your research, please cite:
 
 > Kude, A. (2025). *AI-Based-Network-IDS_ML-DL: Machine and Deep Learning Models for Intrusion Detection Systems.*  
-> Zenodo. [https://doi.org/10.5281/zenodo.17488850](https://doi.org/10.5281/zenodo.17488850)
+
 
 **BibTeX:**
 ```bibtex
-@software{kude2025ids,
+@software{kude2026ids,
   author    = {Aditya Kude},
   title     = {AI-Based-Network-IDS\_ML-DL: Machine and Deep Learning Models for Intrusion Detection Systems},
-  year      = {2025},
+  year      = {2026},
   publisher = {Zenodo},
-  doi       = {10.5281/zenodo.17488850},
+  doi       = 
   url       = {https://github.com/AdityaKude/AI-Based-Network-IDS_ML-DL}
 }
 ```
