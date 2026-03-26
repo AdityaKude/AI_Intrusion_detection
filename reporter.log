@@ -3,9 +3,9 @@
 #empty_field	(empty)
 #unset_field	-
 #path	reporter
-#open	2026-03-22-07-51-19
+#open	2026-03-26-16-50-10
 #fields	ts	level	message	location
 #types	time	enum	string	string
-1774165879.801244	Reporter::INFO	received termination signal	(empty)
-1774165879.801244	Reporter::INFO	37 packets received on interface eth0, 0 (0.00%) dropped, 0 (0.00%) not processed	(empty)
-#close	2026-03-22-07-51-19
+1774543809.971979	Reporter::INFO	received termination signal	(empty)
+1774543809.971979	Reporter::INFO	6046 packets received on interface eth0, 0 (0.00%) dropped, 0 (0.00%) not processed	(empty)
+#close	2026-03-26-16-50-10
