@@ -3,8 +3,8 @@
 #empty_field	(empty)
 #unset_field	-
 #path	packet_filter
-#open	2026-03-21-17-22-48
+#open	2026-03-22-07-47-26
 #fields	ts	node	filter	init	success	failure_reason
 #types	time	string	string	bool	bool	string
-1774113768.418940	zeek	ip or not ip	T	T	-
-#close	2026-03-21-17-27-14
+1774165646.969409	zeek	ip or not ip	T	T	-
+#close	2026-03-22-07-51-19

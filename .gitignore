@@ -1,0 +1,6 @@
+
+# Zeek & Database Logs
+*.log
+zeek_logs/
+database/*.db
+execution_logs/

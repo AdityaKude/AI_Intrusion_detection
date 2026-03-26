@@ -62,6 +62,6 @@ While binary classification achieved 99% accuracy, categorizing the specific *ty
 ---
 
 ## Conclusion
-1. **Best Model for Live Dashboard**: The binary Random Forest classifier currently exhibits incredible operational performance (`~99.5% F1`) and requires low overhead, deploying predicting outcomes extremely fast.
+1. **Best Model for Live Dashboard**: The binary Random Forest classifier currently exhibits incredible operational performance (`~99.5% F1`) and requires low overhead, predicting outcomes extremely fast on live networks.
 2. **Deep Learning Potential**: Our optimized CNN operates extremely competitively alongside Random Forest.
-3. **Deployment**: Dockerization and the Scapy integrated Flask dashboard offer robust real-time tracking, elevating the backend predictive architecture into an enterprise-ready frontend application.
+3. **Advanced Deployment (V2 Engine)**: We completely replaced the original Scapy/Mock Architecture with an enterprise-grade **Zeek Stateful Packet Inspection Engine**. The Flask dashboard now features a real-time sliding memory queue natively mimicking the NSL-KDD feature set, a persistent local SQLite Threat-Hunting Database (`nids_logs.db`), and a fully automated Intrusion Prevention System (IPS) that actively caches and blocks IPs after identifying 3 malicious attacks!

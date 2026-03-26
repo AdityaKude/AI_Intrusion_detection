@@ -3,13 +3,13 @@
 #empty_field	(empty)
 #unset_field	-
 #path	dns
-#open	2026-03-21-17-16-33
+#open	2026-03-22-07-47-44
 #fields	ts	uid	id.orig_h	id.orig_p	id.resp_h	id.resp_p	proto	trans_id	rtt	query	qclass	qclass_name	qtype	qtype_name	rcode	rcode_name	AA	TC	RD	RA	Z	answers	TTLs	rejected
 #types	time	string	addr	port	addr	port	enum	count	interval	string	count	string	count	string	count	string	bool	bool	bool	bool	count	vector[string]	vector[interval]	bool
-1774113373.610471	CMNfyk15hiubgBcq5j	192.168.0.1	5353	224.0.0.251	5353	udp	0	-	_googlecast._tcp.local	1	C_INTERNET	12	PTR	-	-	F	F	F	F	0	-	-	F
-1774113374.541292	CMNfyk15hiubgBcq5j	192.168.0.1	5353	224.0.0.251	5353	udp	0	-	_googlecast._tcp.local	1	C_INTERNET	12	PTR	-	-	F	F	F	F	0	-	-	F
-1774113376.388462	CMNfyk15hiubgBcq5j	192.168.0.1	5353	224.0.0.251	5353	udp	0	-	_googlecast._tcp.local	1	C_INTERNET	12	PTR	-	-	F	F	F	F	0	-	-	F
-1774113373.611319	C9vwP53HSquiB6ypa	fe80::afd:c59e:bf77:1593	5353	ff02::fb	5353	udp	0	-	_googlecast._tcp.local	1	C_INTERNET	12	PTR	-	-	F	F	F	F	0	-	-	F
-1774113374.541796	C9vwP53HSquiB6ypa	fe80::afd:c59e:bf77:1593	5353	ff02::fb	5353	udp	0	-	_googlecast._tcp.local	1	C_INTERNET	12	PTR	-	-	F	F	F	F	0	-	-	F
-1774113376.388989	C9vwP53HSquiB6ypa	fe80::afd:c59e:bf77:1593	5353	ff02::fb	5353	udp	0	-	_googlecast._tcp.local	1	C_INTERNET	12	PTR	-	-	F	F	F	F	0	-	-	F
-#close	2026-03-21-17-17-52
+1774165654.091847	CLJj5C3d4Jck95Vza4	192.168.0.1	5353	224.0.0.251	5353	udp	0	-	a.4.f.2.d.c.4.6.5.2.a.f.9.e.1.7.0.0.0.0.0.0.0.0.0.0.0.0.0.8.e.f.ip6.arpa	1	C_INTERNET	12	PTR	-	-	F	F	F	F	0	-	-	F
+1774165654.468122	CLJj5C3d4Jck95Vza4	192.168.0.1	5353	224.0.0.251	5353	udp	0	-	a.4.f.2.d.c.4.6.5.2.a.f.9.e.1.7.0.0.0.0.0.0.0.0.0.0.0.0.0.8.e.f.ip6.arpa	1	C_INTERNET	12	PTR	-	-	F	F	F	F	0	-	-	F
+1774165654.854230	CLJj5C3d4Jck95Vza4	192.168.0.1	5353	224.0.0.251	5353	udp	0	-	a.4.f.2.d.c.4.6.5.2.a.f.9.e.1.7.0.0.0.0.0.0.0.0.0.0.0.0.0.8.e.f.ip6.arpa	1	C_INTERNET	12	PTR	-	-	F	F	F	F	0	-	-	F
+1774165654.093673	CyW5Ap3hyLorsaiF0a	fe80::71e9:fa25:64cd:2f4a	5353	ff02::fb	5353	udp	0	-	a.4.f.2.d.c.4.6.5.2.a.f.9.e.1.7.0.0.0.0.0.0.0.0.0.0.0.0.0.8.e.f.ip6.arpa	1	C_INTERNET	12	PTR	-	-	F	F	F	F	0	-	-	F
+1774165654.470522	CyW5Ap3hyLorsaiF0a	fe80::71e9:fa25:64cd:2f4a	5353	ff02::fb	5353	udp	0	-	a.4.f.2.d.c.4.6.5.2.a.f.9.e.1.7.0.0.0.0.0.0.0.0.0.0.0.0.0.8.e.f.ip6.arpa	1	C_INTERNET	12	PTR	-	-	F	F	F	F	0	-	-	F
+1774165654.855370	CyW5Ap3hyLorsaiF0a	fe80::71e9:fa25:64cd:2f4a	5353	ff02::fb	5353	udp	0	-	a.4.f.2.d.c.4.6.5.2.a.f.9.e.1.7.0.0.0.0.0.0.0.0.0.0.0.0.0.8.e.f.ip6.arpa	1	C_INTERNET	12	PTR	-	-	F	F	F	F	0	-	-	F
+#close	2026-03-22-07-51-19
