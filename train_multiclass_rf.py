@@ -59,9 +59,14 @@ def train_multi_model():
     X = df.drop('attack_type', axis=1)
     y = df['attack_type']
 
+    print("Applying SMOTE to balance classes (this takes a moment)...")
+    from imblearn.over_sampling import SMOTE
+    smote = SMOTE(random_state=42)
+    X_resampled, y_resampled = smote.fit_resample(X, y)
+
     print("Training Multi-Class Random Forest Model... (this may take a minute)")
     rf = RandomForestClassifier(n_estimators=50, random_state=42, n_jobs=-1)
-    rf.fit(X, y)
+    rf.fit(X_resampled, y_resampled)
     
     print("Saving multi-class model...")
     joblib.dump(rf, "rf_model_multi.pkl")

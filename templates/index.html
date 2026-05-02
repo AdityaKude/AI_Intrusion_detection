@@ -3,337 +3,561 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Live NIDS Dashboard</title>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <title>AI-NIDS Sentinel</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg-dark: #0f172a;
-            --bg-card: rgba(30, 41, 59, 0.7);
-            --primary: #3b82f6;
-            --secondary: #8b5cf6;
-            --accent: #10b981;
-            --danger: #ef4444;
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
+            --bg-base: #050505;
+            --bg-panel: #0a0a0a;
+            --bg-surface: #111111;
+            --border-dim: #1f1f1f;
+            --border-glow: #333333;
+            
+            --accent-cyan: #00f0ff;
+            --accent-blue: #0070f3;
+            --accent-purple: #7928ca;
+            --accent-red: #ff0000;
+            --accent-green: #00ff00;
+            
+            --text-main: #ededed;
+            --text-muted: #888888;
+            
+            --font-sans: 'Inter', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
         }
 
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: 'Outfit', sans-serif;
-        }
-
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
         body {
-            background-color: var(--bg-dark);
+            background-color: var(--bg-base);
             color: var(--text-main);
+            font-family: var(--font-sans);
             min-height: 100vh;
-            background-image: 
-                radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.15) 0%, transparent 50%),
-                radial-gradient(at 100% 100%, rgba(139, 92, 246, 0.15) 0%, transparent 50%);
-            padding: 2rem;
             overflow-x: hidden;
+            /* Cyber grid background */
+            background-image: 
+                linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 30px 30px;
+            background-position: center center;
         }
 
+        /* Top Header */
         header {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 2rem;
-            padding-bottom: 1rem;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 1.5rem 3rem;
+            border-bottom: 1px solid var(--border-dim);
+            background: rgba(5, 5, 5, 0.8);
+            backdrop-filter: blur(12px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
         }
 
-        h1 {
-            font-size: 2.5rem;
-            font-weight: 800;
-            background: linear-gradient(to right, #60a5fa, #a78bfa);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            letter-spacing: -1px;
-        }
-
-        .controls {
+        .brand {
             display: flex;
+            align-items: center;
             gap: 1rem;
         }
 
-        button {
-            padding: 0.75rem 1.5rem;
-            border: none;
+        .brand-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-cyan));
             border-radius: 8px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            text-transform: uppercase;
-            letter-spacing: 1px;
+            display: grid;
+            place-items: center;
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.3);
+            position: relative;
+        }
+        
+        .brand-icon::after {
+            content: '';
+            position: absolute;
+            width: 100%; height: 100%;
+            border-radius: 8px;
+            box-shadow: inset 0 0 10px rgba(255,255,255,0.5);
+        }
+
+        .brand h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            background: linear-gradient(to right, #fff, #888);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .status-container {
+            display: flex;
+            align-items: center;
+            gap: 2rem;
+        }
+
+        .system-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-family: var(--font-mono);
             font-size: 0.85rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
         }
 
-        .btn-toggle {
-            background: var(--primary);
-            color: white;
-            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);
+        .pulse-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--text-muted);
+            border-radius: 50%;
+            transition: all 0.3s ease;
         }
 
-        .btn-toggle:hover {
-            background: #2563eb;
-            transform: translateY(-2px);
-        }
-
-        .btn-toggle.active {
-            background: var(--danger);
-            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.4);
+        .pulse-dot.active {
+            background: var(--accent-cyan);
+            box-shadow: 0 0 10px var(--accent-cyan);
             animation: pulse 2s infinite;
         }
 
-        .dashboard-grid {
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 240, 255, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(0, 240, 255, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 240, 255, 0); }
+        }
+
+        .btn-toggle {
+            background: transparent;
+            border: 1px solid var(--accent-blue);
+            color: var(--accent-blue);
+            padding: 0.6rem 1.5rem;
+            border-radius: 4px;
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            font-weight: 700;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-toggle:hover {
+            background: rgba(0, 112, 243, 0.1);
+            box-shadow: 0 0 15px rgba(0, 112, 243, 0.3);
+        }
+
+        .btn-toggle.active {
+            border-color: var(--accent-red);
+            color: var(--accent-red);
+            box-shadow: 0 0 15px rgba(255, 0, 0, 0.2);
+        }
+        
+        .btn-toggle.active:hover {
+            background: rgba(255, 0, 0, 0.1);
+        }
+
+        /* Main Content */
+        .container {
+            padding: 2rem 3rem;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        /* Metrics Row */
+        .metrics-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            grid-template-columns: repeat(4, 1fr);
             gap: 1.5rem;
             margin-bottom: 2rem;
         }
 
-        .card {
-            background: var(--bg-card);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            border-radius: 16px;
+        .metric-card {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-dim);
+            border-radius: 12px;
             padding: 1.5rem;
-            transition: transform 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.3s, border-color 0.3s;
         }
 
-        .card:hover {
-            transform: translateY(-5px);
-            border-color: rgba(255, 255, 255, 0.1);
+        .metric-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--border-glow);
         }
 
-        .card-header {
-            font-size: 0.9rem;
+        .metric-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent-blue), transparent);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .metric-card:hover::before { opacity: 1; }
+
+        .metric-card.danger::before { background: linear-gradient(90deg, transparent, var(--accent-red), transparent); }
+        .metric-card.success::before { background: linear-gradient(90deg, transparent, var(--accent-green), transparent); }
+        .metric-card.warning::before { background: linear-gradient(90deg, transparent, var(--accent-purple), transparent); }
+
+        .metric-title {
+            font-size: 0.8rem;
             color: var(--text-muted);
             text-transform: uppercase;
             letter-spacing: 1px;
             margin-bottom: 0.5rem;
         }
 
-        .card-value {
+        .metric-value {
             font-size: 2.5rem;
-            font-weight: 800;
+            font-weight: 300;
+            font-family: var(--font-mono);
+            display: flex;
+            align-items: baseline;
+            gap: 0.5rem;
         }
-
-        .value-normal { color: var(--accent); }
-        .value-attack { color: var(--danger); }
         
-        .main-content {
+        .metric-card.danger .metric-value { color: #ff4444; text-shadow: 0 0 20px rgba(255, 0, 0, 0.3); }
+        .metric-card.success .metric-value { color: #44ff44; text-shadow: 0 0 20px rgba(0, 255, 0, 0.2); }
+
+        /* Main Dashboard Area */
+        .dashboard-layout {
             display: grid;
-            grid-template-columns: 2fr 1fr;
+            grid-template-columns: 2.5fr 1fr;
             gap: 1.5rem;
         }
 
-        @media (max-width: 900px) {
-            .main-content { grid-template-columns: 1fr; }
-        }
-
-        .logs-container {
-            background: var(--bg-card);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            border-radius: 16px;
+        .panel {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-dim);
+            border-radius: 12px;
             padding: 1.5rem;
-            height: 500px;
-            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
         }
 
-        .logs-container::-webkit-scrollbar {
-            width: 8px;
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
         }
-        .logs-container::-webkit-scrollbar-thumb {
-            background: rgba(255,255,255,0.2);
-            border-radius: 4px;
+
+        .panel-title {
+            font-size: 1rem;
+            font-weight: 500;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
         }
+
+        .panel-title::before {
+            content: '';
+            width: 4px; height: 16px;
+            background: var(--accent-blue);
+            border-radius: 2px;
+        }
+
+        /* Table */
+        .table-container {
+            flex: 1;
+            overflow-y: auto;
+            max-height: 600px;
+            padding-right: 0.5rem;
+        }
+
+        .table-container::-webkit-scrollbar { width: 6px; }
+        .table-container::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
 
         table {
             width: 100%;
-            border-collapse: collapse;
+            border-collapse: separate;
+            border-spacing: 0 4px;
         }
 
         th {
             text-align: left;
-            padding: 1rem;
+            padding: 0.75rem 1rem;
+            font-size: 0.75rem;
             color: var(--text-muted);
-            font-size: 0.9rem;
-            border-bottom: 1px solid rgba(255,255,255,0.1);
+            text-transform: uppercase;
+            letter-spacing: 1px;
             position: sticky;
             top: 0;
-            background: rgba(30, 41, 59, 0.95);
+            background: var(--bg-panel);
             z-index: 10;
         }
 
         td {
-            padding: 1rem;
-            border-bottom: 1px solid rgba(255,255,255,0.05);
-            font-size: 0.95rem;
+            padding: 0.75rem 1rem;
+            background: var(--bg-surface);
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            color: #ccc;
         }
 
-        tr {
-            transition: background 0.2s;
+        tr td:first-child { border-top-left-radius: 6px; border-bottom-left-radius: 6px; }
+        tr td:last-child { border-top-right-radius: 6px; border-bottom-right-radius: 6px; }
+
+        tr.row-anomaly td {
+            background: rgba(255, 0, 0, 0.05);
+            border-top: 1px solid rgba(255, 0, 0, 0.1);
+            border-bottom: 1px solid rgba(255, 0, 0, 0.1);
         }
-        tr:hover { background: rgba(255,255,255,0.02); }
+
+        tr.row-new {
+            animation: slideIn 0.3s ease forwards;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-10px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
 
         .badge {
-            padding: 0.25rem 0.75rem;
-            border-radius: 999px;
-            font-size: 0.8rem;
-            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            padding: 0.2rem 0.6rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
         }
 
-        .badge-normal { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); }
-        .badge-attack { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
+        .badge.normal { background: rgba(0, 255, 0, 0.1); color: #44ff44; border: 1px solid rgba(0,255,0,0.2); }
+        .badge.anomaly { background: rgba(255, 0, 0, 0.1); color: #ff4444; border: 1px solid rgba(255,0,0,0.2); box-shadow: 0 0 10px rgba(255,0,0,0.1); }
 
-        .row-attack {
-            background: linear-gradient(90deg, rgba(239, 68, 68, 0.1) 0%, transparent 50%);
-        }
-        
-        .row-attack:hover {
-            background: linear-gradient(90deg, rgba(239, 68, 68, 0.15) 0%, transparent 50%);
-        }
-
-        @keyframes pulse {
-            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
-            70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        /* Protocol Bars */
+        .chart-container {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
         }
 
-        .protocol-bars {
-            margin-top: 1.5rem;
+        .bar-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
         }
 
-        .proto-bar {
-            margin-bottom: 1rem;
-        }
-        
-        .proto-label {
+        .bar-labels {
             display: flex;
             justify-content: space-between;
-            margin-bottom: 0.3rem;
-            font-size: 0.9rem;
-            color: var(--text-muted);
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
         }
 
-        .bar-bg {
-            width: 100%;
-            height: 8px;
-            background: rgba(255,255,255,0.1);
-            border-radius: 4px;
+        .bar-track {
+            height: 6px;
+            background: var(--border-glow);
+            border-radius: 3px;
             overflow: hidden;
         }
 
         .bar-fill {
             height: 100%;
-            background: linear-gradient(90deg, var(--primary), var(--secondary));
-            border-radius: 4px;
-            transition: width 0.5s ease;
+            border-radius: 3px;
+            transition: width 0.4s ease;
         }
 
-        .api-tester {
+        .bar-tcp { background: linear-gradient(90deg, #0070f3, #00f0ff); box-shadow: 0 0 10px rgba(0, 240, 255, 0.5); }
+        .bar-udp { background: linear-gradient(90deg, #7928ca, #ff0080); box-shadow: 0 0 10px rgba(255, 0, 128, 0.5); }
+        .bar-icmp { background: linear-gradient(90deg, #f5a623, #ffcc00); box-shadow: 0 0 10px rgba(245, 166, 35, 0.5); }
+
+        /* Live Threat Map placeholder */
+        .threat-radar {
             margin-top: 2rem;
+            height: 200px;
+            border-radius: 8px;
+            background: radial-gradient(circle at center, rgba(0,240,255,0.1) 0%, transparent 70%);
+            border: 1px solid var(--border-dim);
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
         }
-        .api-tester input {
-            background: rgba(0,0,0,0.2);
-            border: 1px solid rgba(255,255,255,0.1);
-            color: white;
-            padding: 0.5rem;
+
+        .radar-line {
+            position: absolute;
+            width: 100%; height: 1px;
+            background: rgba(0, 240, 255, 0.2);
+        }
+        .radar-line.v { transform: rotate(90deg); }
+        
+        .radar-sweep {
+            position: absolute;
+            width: 50%; height: 50%;
+            bottom: 50%; right: 50%;
+            transform-origin: bottom right;
+            background: linear-gradient(45deg, rgba(0,240,255,0.3) 0%, transparent 50%);
+            animation: sweep 4s linear infinite;
+        }
+
+        @keyframes sweep {
+            to { transform: rotate(360deg); }
+        }
+        
+        .radar-text {
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            color: var(--accent-cyan);
+            z-index: 2;
+            background: rgba(0,0,0,0.5);
+            padding: 0.2rem 0.5rem;
             border-radius: 4px;
-            margin: 0.5rem 0;
-            width: 100%;
-            outline: none;
+            border: 1px solid rgba(0,240,255,0.3);
         }
-        .api-tester input:focus { border-color: var(--primary); }
     </style>
 </head>
 <body>
 
     <header>
-        <h1>AI-NIDS Sentinel</h1>
-        <div class="controls">
-            <button class="btn-toggle" id="toggleCaptureBtn" onclick="toggleCapture()">Start Capture</button>
+        <div class="brand">
+            <div class="brand-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    <path d="M12 8v4"></path>
+                    <path d="M12 16h.01"></path>
+                </svg>
+            </div>
+            <h1>AI-NIDS Sentinel</h1>
+        </div>
+        <div class="status-container">
+            <div class="system-status">
+                <div class="pulse-dot" id="statusDot"></div>
+                <span id="statusText">System Idle</span>
+            </div>
+            <button class="btn-toggle" id="toggleBtn" onclick="toggleCapture()">Start Capture</button>
         </div>
     </header>
 
-    <div class="dashboard-grid">
-        <div class="card">
-            <div class="card-header">Total Packets Evaluated</div>
-            <div class="card-value" id="valTotal">0</div>
-        </div>
-        <div class="card">
-            <div class="card-header">Normal Traffic</div>
-            <div class="card-value value-normal" id="valNormal">0</div>
-        </div>
-        <div class="card">
-            <div class="card-header">Anomalies Detected</div>
-            <div class="card-value value-attack" id="valAttack">0</div>
-        </div>
-    </div>
-
-    <div class="main-content">
-        <div class="logs-container">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Time</th>
-                        <th>Source</th>
-                        <th>Destination</th>
-                        <th>Protocol</th>
-                        <th>Length</th>
-                        <th>Detection</th>
-                    </tr>
-                </thead>
-                <tbody id="logsTableBody">
-                    <!-- Logs will appear here dynamically -->
-                </tbody>
-            </table>
+    <div class="container">
+        <!-- Metrics Row -->
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <div class="metric-title">Total Packets Inspected</div>
+                <div class="metric-value" id="valTotal">0</div>
+            </div>
+            <div class="metric-card success">
+                <div class="metric-title">Normal Traffic</div>
+                <div class="metric-value" id="valNormal">0</div>
+            </div>
+            <div class="metric-card danger">
+                <div class="metric-title">Anomalies Blocked</div>
+                <div class="metric-value" id="valAttack">0</div>
+            </div>
+            <div class="metric-card warning">
+                <div class="metric-title">Threat Level</div>
+                <div class="metric-value" style="font-size: 1.8rem;" id="valThreat">LOW</div>
+            </div>
         </div>
 
-        <div class="card">
-            <h3 style="margin-bottom:1rem;">Protocol Distribution</h3>
-            <div class="protocol-bars">
-                <div class="proto-bar">
-                    <div class="proto-label"><span>TCP</span><span id="lblTcp">0</span></div>
-                    <div class="bar-bg"><div class="bar-fill" id="barTcp" style="width: 0%"></div></div>
+        <!-- Dashboard Layout -->
+        <div class="dashboard-layout">
+            
+            <!-- Live Traffic Stream -->
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title">Real-Time Packet Stream</div>
+                    <div style="font-family:var(--font-mono); font-size:0.75rem; color:var(--text-muted)">Max Queue: 100</div>
                 </div>
-                <div class="proto-bar">
-                    <div class="proto-label"><span>UDP</span><span id="lblUdp">0</span></div>
-                    <div class="bar-bg"><div class="bar-fill" id="barUdp" style="background:linear-gradient(90deg, #10b981, #059669); width: 0%"></div></div>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Source IP</th>
+                                <th>Target IP</th>
+                                <th>Protocol</th>
+                                <th>Length</th>
+                                <th>AI Verdict</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody">
+                            <!-- JS injected rows -->
+                        </tbody>
+                    </table>
                 </div>
-                <div class="proto-bar">
-                    <div class="proto-label"><span>ICMP</span><span id="lblIcmp">0</span></div>
-                    <div class="bar-bg"><div class="bar-fill" id="barIcmp" style="background:linear-gradient(90deg, #f59e0b, #d97706); width: 0%"></div></div>
+            </div>
+
+            <!-- Analysis Sidebar -->
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title">Traffic Analysis</div>
+                </div>
+                
+                <div class="chart-container">
+                    <div class="bar-group">
+                        <div class="bar-labels">
+                            <span style="color:#00f0ff">TCP Streams</span>
+                            <span id="lblTcp">0</span>
+                        </div>
+                        <div class="bar-track">
+                            <div class="bar-fill bar-tcp" id="barTcp" style="width:0%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="bar-group">
+                        <div class="bar-labels">
+                            <span style="color:#ff0080">UDP Streams</span>
+                            <span id="lblUdp">0</span>
+                        </div>
+                        <div class="bar-track">
+                            <div class="bar-fill bar-udp" id="barUdp" style="width:0%"></div>
+                        </div>
+                    </div>
+
+                    <div class="bar-group">
+                        <div class="bar-labels">
+                            <span style="color:#ffcc00">ICMP Pings</span>
+                            <span id="lblIcmp">0</span>
+                        </div>
+                        <div class="bar-track">
+                            <div class="bar-fill bar-icmp" id="barIcmp" style="width:0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="threat-radar">
+                    <div class="radar-line"></div>
+                    <div class="radar-line v"></div>
+                    <div class="radar-sweep"></div>
+                    <div class="radar-text" id="radarText">AWAITING SIGNAL...</div>
                 </div>
             </div>
             
-            <div class="api-tester">
-                <h3 style="margin-bottom:1rem; font-size:1.1rem">Test API Endpoint</h3>
-                <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:1rem;">Send custom packet feature payload to /api/predict</p>
-                <div style="background: rgba(0,0,0,0.3); padding:0.5rem; border-radius:8px; font-family:monospace; font-size:0.8rem; color:#60a5fa; overflow:hidden">
-                    POST /api/predict<br>{ "duration": 0, "protocol_type": "tcp", "service": "http", ... }
-                </div>
-            </div>
         </div>
     </div>
 
     <script>
         let isCaptureActive = false;
+        let lastLogCount = 0;
 
         async function toggleCapture() {
             isCaptureActive = !isCaptureActive;
-            const btn = document.getElementById("toggleCaptureBtn");
+            const btn = document.getElementById("toggleBtn");
+            const dot = document.getElementById("statusDot");
+            const statusText = document.getElementById("statusText");
             
             if(isCaptureActive) {
                 btn.classList.add("active");
                 btn.innerText = "Stop Capture";
+                dot.classList.add("active");
+                statusText.innerText = "Active Capture";
+                statusText.style.color = "var(--accent-cyan)";
+                document.getElementById("radarText").innerText = "SCANNING SECTOR...";
             } else {
                 btn.classList.remove("active");
                 btn.innerText = "Start Capture";
+                dot.classList.remove("active");
+                statusText.innerText = "System Idle";
+                statusText.style.color = "var(--text-muted)";
+                document.getElementById("radarText").innerText = "AWAITING SIGNAL...";
             }
 
             await fetch("/api/toggle_capture", {
@@ -348,54 +572,81 @@
                 const res = await fetch("/api/live_stats");
                 const data = await res.json();
                 
-                // Update Cards
-                document.getElementById("valTotal").innerText = data.stats.total_captured.toLocaleString();
-                document.getElementById("valNormal").innerText = data.stats.normal_traffic.toLocaleString();
-                document.getElementById("valAttack").innerText = data.stats.attacks_detected.toLocaleString();
+                // Metrics
+                const total = data.stats.total_captured;
+                const attacks = data.stats.attacks_detected;
+                const normals = data.stats.normal_traffic;
 
-                // Update Protocols
-                const totalProtos = data.stats.protocol_distribution.tcp + data.stats.protocol_distribution.udp + data.stats.protocol_distribution.icmp;
-                if(totalProtos > 0) {
-                    const tcpPct = (data.stats.protocol_distribution.tcp / totalProtos) * 100;
-                    const udpPct = (data.stats.protocol_distribution.udp / totalProtos) * 100;
-                    const icmpPct = (data.stats.protocol_distribution.icmp / totalProtos) * 100;
+                document.getElementById("valTotal").innerText = total.toLocaleString();
+                document.getElementById("valNormal").innerText = normals.toLocaleString();
+                document.getElementById("valAttack").innerText = attacks.toLocaleString();
 
-                    document.getElementById("lblTcp").innerText = data.stats.protocol_distribution.tcp;
-                    document.getElementById("barTcp").style.width = tcpPct + "%";
-                    
-                    document.getElementById("lblUdp").innerText = data.stats.protocol_distribution.udp;
-                    document.getElementById("barUdp").style.width = udpPct + "%";
-
-                    document.getElementById("lblIcmp").innerText = data.stats.protocol_distribution.icmp;
-                    document.getElementById("barIcmp").style.width = icmpPct + "%";
+                // Threat Level logic
+                const threatEl = document.getElementById("valThreat");
+                if(attacks === 0 && total === 0) {
+                    threatEl.innerText = "LOW";
+                    threatEl.style.color = "var(--text-muted)";
+                } else if (attacks > 100 || (attacks/total) > 0.5) {
+                    threatEl.innerText = "CRITICAL";
+                    threatEl.style.color = "var(--accent-red)";
+                    document.getElementById("radarText").innerText = "THREAT DETECTED";
+                    document.getElementById("radarText").style.color = "var(--accent-red)";
+                    document.getElementById("radarText").style.borderColor = "rgba(255,0,0,0.5)";
+                } else if (attacks > 0) {
+                    threatEl.innerText = "ELEVATED";
+                    threatEl.style.color = "var(--accent-purple)";
+                } else {
+                    threatEl.innerText = "SECURE";
+                    threatEl.style.color = "var(--accent-green)";
                 }
 
-                // Update Table
-                const tbody = document.getElementById("logsTableBody");
-                tbody.innerHTML = "";
-                data.recent_logs.forEach(log => {
-                    const rowClassName = log.is_attack ? 'row-attack' : '';
-                    const badgeClass = log.is_attack ? 'badge-attack' : 'badge-normal';
+                // Bars
+                const tProtos = data.stats.protocol_distribution.tcp + data.stats.protocol_distribution.udp + data.stats.protocol_distribution.icmp;
+                if(tProtos > 0) {
+                    document.getElementById("lblTcp").innerText = data.stats.protocol_distribution.tcp;
+                    document.getElementById("barTcp").style.width = (data.stats.protocol_distribution.tcp / tProtos * 100) + "%";
                     
-                    let tr = document.createElement("tr");
-                    tr.className = rowClassName;
-                    tr.innerHTML = `
-                        <td>${log.timestamp}</td>
-                        <td>${log.source}</td>
-                        <td>${log.destination}</td>
-                        <td><span style="font-family:monospace; color:#cbd5e1">${log.protocol}</span></td>
-                        <td>${log.length} B</td>
-                        <td><span class="badge ${badgeClass}">${log.prediction}</span></td>
-                    `;
-                    tbody.appendChild(tr);
-                });
+                    document.getElementById("lblUdp").innerText = data.stats.protocol_distribution.udp;
+                    document.getElementById("barUdp").style.width = (data.stats.protocol_distribution.udp / tProtos * 100) + "%";
+
+                    document.getElementById("lblIcmp").innerText = data.stats.protocol_distribution.icmp;
+                    document.getElementById("barIcmp").style.width = (data.stats.protocol_distribution.icmp / tProtos * 100) + "%";
+                }
+
+                // Table Update
+                const tbody = document.getElementById("tableBody");
+                
+                // Only rewrite if new logs arrived to preserve CSS animations
+                if(data.recent_logs.length !== lastLogCount || data.recent_logs.length > 0) {
+                    tbody.innerHTML = "";
+                    data.recent_logs.forEach((log, index) => {
+                        const isAnom = log.is_attack;
+                        let tr = document.createElement("tr");
+                        tr.className = isAnom ? 'row-anomaly' : '';
+                        
+                        // Add animation class slightly staggered
+                        tr.style.animationDelay = `${index * 0.02}s`;
+                        tr.classList.add('row-new');
+
+                        tr.innerHTML = `
+                            <td style="color:#888">${log.timestamp}</td>
+                            <td>${log.source}</td>
+                            <td>${log.destination}</td>
+                            <td>${log.protocol}</td>
+                            <td>${log.length} B</td>
+                            <td><span class="badge ${isAnom ? 'anomaly' : 'normal'}">${log.prediction}</span></td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+                    lastLogCount = data.recent_logs.length;
+                }
 
             } catch (err) {
-                console.error("Error fetching stats:", err);
+                console.error("Poll Error:", err);
             }
         }
 
-        setInterval(pollData, 1000); // Poll every 1 second
+        setInterval(pollData, 1000);
     </script>
 </body>
 </html>

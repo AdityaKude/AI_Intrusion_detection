@@ -4,3 +4,21 @@
 zeek_logs/
 database/*.db
 execution_logs/
+
+# Python auto-generated
+__pycache__/
+*.pyc
+*.pyo
+
+# Jupyter auto-generated
+.ipynb_checkpoints/
+
+# Virtual environment
+venv/
+
+# Stray / backup files
+nsl-kdd/index.html
+*_backup.pkl
+
+# Large model files > 100MB
+unsw_nb15_improvements/rf_model_unsw.pkl

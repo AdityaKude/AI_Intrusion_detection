@@ -27,7 +27,7 @@ This script actively tracks the entire network state across your physical networ
 1. Open your **Ubuntu (Linux)** terminal.
 2. Navigate directly into the shared Windows project folder:
    ```bash
-   cd /mnt/c/Users/kudea/OneDrive\Desktop\Major\AI-Based-Network-IDS_ML-DL
+   cd /mnt/c/Users/kudea/OneDrive/Desktop/Major/AI-Based-Network-IDS_ML-DL
    ```
 3. Start the Zeek engine (requires your Linux password). The `-C` flag forces it to accept traffic natively without checksum errors:
    ```bash

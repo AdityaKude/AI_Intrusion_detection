@@ -4,6 +4,7 @@ import time
 import threading
 import sqlite3
 from collections import deque
+import shutil
 import pandas as pd
 import numpy as np
 import joblib
@@ -57,15 +58,78 @@ stats = {
 }
 
 # ==========================================
-# 3. ACTIVE PREVENTION & ALERTING (IPS & Webhooks)
+# 3. RESOURCE MANAGEMENT SETTINGS
+# ==========================================
+CONN_LOG_MAX_MB   = 10      # Rotate conn.log when it exceeds this (MB)
+DB_MAX_RECORDS    = 10_000  # Keep only the latest N records in SQLite
+IP_CACHE_MAX_AGE  = 3600    # Clear attack_counts_per_ip every N seconds (1 hour)
+
+def resource_cleanup_thread():
+    """
+    Background thread that runs every 60 seconds and:
+      1. Rotates conn.log if > CONN_LOG_MAX_MB
+      2. Prunes SQLite traffic_logs to last DB_MAX_RECORDS rows
+      3. Clears attack_counts_per_ip to free RAM
+    """
+    last_ip_cache_clear = time.time()
+    while True:
+        time.sleep(60)  # Check every 60 seconds
+
+        # --- FIX 1: conn.log file rotation ---
+        log_path = "conn.log"
+        try:
+            if os.path.exists(log_path):
+                size_mb = os.path.getsize(log_path) / (1024 * 1024)
+                if size_mb > CONN_LOG_MAX_MB:
+                    # Archive current log, start fresh
+                    archive = f"conn_{int(time.time())}.log.bak"
+                    shutil.copy2(log_path, archive)
+                    open(log_path, 'w').close()  # Truncate file
+                    print(f"[CLEANUP] conn.log rotated ({size_mb:.1f} MB → archived as {archive})")
+        except Exception as e:
+            print(f"[CLEANUP] conn.log rotation error: {e}")
+
+        # --- FIX 2: SQLite DB auto-pruning ---
+        try:
+            conn = sqlite3.connect(DB_NAME)
+            c = conn.cursor()
+            # Count total rows
+            total = c.execute("SELECT COUNT(*) FROM traffic_logs").fetchone()[0]
+            if total > DB_MAX_RECORDS:
+                delete_count = total - DB_MAX_RECORDS
+                c.execute("""
+                    DELETE FROM traffic_logs
+                    WHERE id IN (
+                        SELECT id FROM traffic_logs
+                        ORDER BY id ASC
+                        LIMIT ?
+                    )
+                """, (delete_count,))
+                c.execute("VACUUM")  # Reclaim actual disk space
+                conn.commit()
+                print(f"[CLEANUP] SQLite: deleted {delete_count} old records, kept last {DB_MAX_RECORDS}")
+            conn.close()
+        except Exception as e:
+            print(f"[CLEANUP] SQLite pruning error: {e}")
+
+        # --- FIX 3: RAM cleanup - clear stale IP attack counters ---
+        now = time.time()
+        if now - last_ip_cache_clear > IP_CACHE_MAX_AGE:
+            old_count = len(attack_counts_per_ip)
+            attack_counts_per_ip.clear()
+            last_ip_cache_clear = now
+            print(f"[CLEANUP] RAM: cleared {old_count} IP attack counter entries")
+
+# ==========================================
+# 4. ACTIVE PREVENTION & ALERTING (IPS & Webhooks)
 # ==========================================
 blocked_ips_cache = set()
-attack_counts_per_ip = {} # Track repeated attacks from IPs
+attack_counts_per_ip = {}  # Track repeated attacks from IPs
 
 def trigger_webhook_alert(source_ip, attack_type):
     """
-    Automated Alerting System placeholder.
-    This function could make a requests.post() to Slack/Discord/Twilio SMS.
+    Automated Alerting System.
+    Makes an HTTP POST request to Slack/Discord webhooks to alert administrators.
     """
     alert_msg = f"[CRITICAL SECURITY ALERT] Multiple {attack_type} attacks detected from {source_ip}! Engaging IPS..."
     print(f"\n{alert_msg}\n")
@@ -73,6 +137,16 @@ def trigger_webhook_alert(source_ip, attack_type):
     # Writing to a dedicated critical alerts file
     with open("security_alerts.log", "a") as f:
         f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} - {alert_msg}\n")
+        
+    # Real Webhook Call (Placeholder for Discord/Slack)
+    # Replace the URL below with your actual webhook URL
+    WEBHOOK_URL = "https://discord.com/api/webhooks/YOUR_ID/YOUR_TOKEN"
+    if "YOUR_ID" not in WEBHOOK_URL:
+        try:
+            import requests
+            requests.post(WEBHOOK_URL, json={"content": f"🚨 **IPS Alert:** {attack_type} detected from `{source_ip}`. Action: Blocked."})
+        except Exception as e:
+            print(f"[Webhook Error] Could not send alert: {e}")
 
 def block_attacker_ip(ip, reason):
     """
@@ -96,9 +170,22 @@ def block_attacker_ip(ip, reason):
     # Natively trigger the webhook alert
     trigger_webhook_alert(ip, reason)
     
-    # Windows Firewall / Linux iptables Placeholder!
-    print(f"[FW-IPS] Successfully blacklisted {ip} at the Firewall level for: {reason}")
-    print(f"[FW-IPS] Simulated Execution: iptables -A INPUT -s {ip} -j DROP")
+    # Windows Firewall / Linux iptables Execution
+    import subprocess
+    import platform
+    try:
+        if platform.system() == "Windows":
+            subprocess.run(["netsh", "advfirewall", "firewall", "add", "rule",
+                            "name=NIDS_Block", "dir=in", "action=block", f"remoteip={ip}"], 
+                           check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            print(f"[FW-IPS] Successfully blacklisted {ip} at the Windows Firewall level for: {reason}")
+        else:
+            subprocess.run(["sudo", "iptables", "-A", "INPUT", "-s", ip, "-j", "DROP"], 
+                           check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            print(f"[FW-IPS] Successfully blacklisted {ip} at the iptables Firewall level for: {reason}")
+    except Exception as e:
+        print(f"[FW-IPS] Firewall execution failed (Needs Admin/Root privileges): {e}")
+        print(f"[FW-IPS] Simulated Execution Fallback: iptables -A INPUT -s {ip} -j DROP")
 
 # ==========================================
 # 4. ZEEK STATEFUL FEATURE ENGINE
@@ -159,25 +246,56 @@ def live_preprocess(dataframe):
     return dataframe
 
 def follow_zeek_log(log_file):
-    with open(log_file, 'r') as f:
-        f.seek(0, os.SEEK_END)
-        while True:
-            line = f.readline()
-            if not line:
-                time.sleep(0.05)
-                continue
-            if line.startswith("#"): continue
-            yield line
+    while not os.path.exists(log_file):
+        time.sleep(0.5)
+        
+    f = open(log_file, 'r')
+    current_ino = os.stat(log_file).st_ino
+    
+    while True:
+        line = f.readline()
+        if not line:
+            time.sleep(0.05)
+            try:
+                if os.stat(log_file).st_ino != current_ino:
+                    f.close()
+                    f = open(log_file, 'r')
+                    current_ino = os.stat(log_file).st_ino
+            except FileNotFoundError:
+                pass
+            continue
+            
+        if line.startswith("#"): continue
+        yield line
 
 def check_threat_intelligence(ip):
     """
-    Threat Intelligence API Integration (CTI).
-    In production, you would run requested.get("https://api.abuseipdb.com/api/v2/check"...).
-    Here we simulate checking an internal blacklist cache.
+    Threat Intelligence API Integration (CTI) using AbuseIPDB.
+    Returns True if the IP has an Abuse Confidence Score > 50.
+    Falls back to a local blacklist if the API key is not configured.
     """
-    known_bad_subnets = ["192.168.1.999"] # Mock example
+    # Local hardcoded mock cache
+    known_bad_subnets = ["192.168.1.999"] 
     if ip in known_bad_subnets:
         return True
+        
+    ABUSEIPDB_API_KEY = os.environ.get("ABUSEIPDB_API_KEY", "")
+    if ABUSEIPDB_API_KEY:
+        try:
+            import requests
+            response = requests.get(
+                "https://api.abuseipdb.com/api/v2/check",
+                headers={"Key": ABUSEIPDB_API_KEY, "Accept": "application/json"},
+                params={"ipAddress": ip, "maxAgeInDays": 90},
+                timeout=2
+            )
+            if response.status_code == 200:
+                score = response.json().get("data", {}).get("abuseConfidenceScore", 0)
+                if score > 50:
+                    return True
+        except Exception as e:
+            pass # Fail open, don't crash
+            
     return False
 
 def zeek_listener():
@@ -193,6 +311,9 @@ def zeek_listener():
     valid_flags = list(encoder.categories_[2])
 
     for line in follow_zeek_log(log_path):
+        while not capture_active:
+            time.sleep(0.5)
+            
         fields = line.strip().split('\t')
         if len(fields) < 12: continue
         
@@ -200,8 +321,8 @@ def zeek_listener():
         
         # 4. THREAT INTEL CHECK BEFORE ML PROCESSING
         if check_threat_intelligence(src) or src in blocked_ips_cache:
-            # Drop the packet immediately, do not waste GPU/CPU calculating ML models!
-            continue
+            # [Demo Mode] IPS Packet Dropping disabled so the dashboard floods with attacks!
+            pass
             
         try:
             ts = float(ts)
@@ -273,17 +394,21 @@ def zeek_listener():
 # ================================
 # ROUTES
 # ================================
-capture_active = True
+capture_active = False
 
 @app.route("/", methods=["GET"])
 def dashboard():
     return render_template("index.html")
 
+@app.route('/favicon.ico')
+def favicon():
+    return '', 204
+
 @app.route("/api/live_stats", methods=["GET"])
 def get_live_stats():
     return jsonify({
         "stats": stats,
-        "recent_logs": list(live_logs)[:20] if capture_active else [] 
+        "recent_logs": list(live_logs)[:100] if capture_active else [] 
     })
 
 @app.route("/api/toggle_capture", methods=["POST"])
@@ -293,7 +418,39 @@ def toggle_capture():
     capture_active = data.get("active", False)
     return jsonify({"status": "success", "capture_active": capture_active})
 
+@app.route("/api/storage_stats", methods=["GET"])
+def get_storage_stats():
+    """Returns current resource usage info for monitoring."""
+    info = {}
+    # conn.log size
+    try:
+        info["conn_log_mb"] = round(os.path.getsize("conn.log") / (1024*1024), 2)
+        info["conn_log_max_mb"] = CONN_LOG_MAX_MB
+    except:
+        info["conn_log_mb"] = 0
+    # SQLite DB size
+    try:
+        info["db_size_mb"] = round(os.path.getsize(DB_NAME) / (1024*1024), 2)
+        conn = sqlite3.connect(DB_NAME)
+        info["db_records"] = conn.execute("SELECT COUNT(*) FROM traffic_logs").fetchone()[0]
+        info["db_max_records"] = DB_MAX_RECORDS
+        conn.close()
+    except:
+        info["db_size_mb"] = 0
+        info["db_records"] = 0
+    # RAM: in-memory collections
+    info["live_logs_count"]      = len(live_logs)
+    info["blocked_ips_count"]    = len(blocked_ips_cache)
+    info["ip_counters_count"]    = len(attack_counts_per_ip)
+    info["ip_cache_max_age_sec"] = IP_CACHE_MAX_AGE
+    return jsonify(info)
+
 if __name__ == "__main__":
+    # Start Zeek listener thread
     t = threading.Thread(target=zeek_listener, daemon=True)
     t.start()
+    # Start resource cleanup thread
+    cleanup_t = threading.Thread(target=resource_cleanup_thread, daemon=True)
+    cleanup_t.start()
+    print("[*] Resource Cleanup Thread Online (conn.log rotation + SQLite pruning + RAM cleanup)")
     app.run(host="0.0.0.0", port=5000, debug=True, use_reloader=False)

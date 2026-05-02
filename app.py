@@ -223,8 +223,7 @@ def simulate_packet():
 
 def start_sniffing():
     global capture_active
-    capture_active = True
-    print("Started packet capturing thread...")
+    print("Started packet capturing thread (waiting for UI Start button)...")
     try:
         sniff(prn=packet_callback, store=0)
     except Exception as e:
@@ -240,6 +239,10 @@ def start_sniffing():
 @app.route("/", methods=["GET"])
 def dashboard():
     return render_template("index.html")
+
+@app.route('/favicon.ico')
+def favicon():
+    return '', 204
 
 @app.route("/api/live_stats", methods=["GET"])
 def get_live_stats():

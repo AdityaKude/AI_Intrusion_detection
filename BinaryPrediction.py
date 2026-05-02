@@ -323,6 +323,26 @@ evaluate_classification(rf, "RandomForestClassifier", x_train, x_test, y_train, 
 f_importances(abs(rf.feature_importances_), features_names, top=18)
 
 
+# ### K-Nearest Neighbors (KNN)
+
+# In[26]:
+
+
+knn = KNeighborsClassifier(n_neighbors=5).fit(x_train_reduced, y_train)
+evaluate_classification(knn, "KNN", x_train_reduced, x_test_reduced, y_train, y_test)
+
+
+# ### XGBoost
+
+# In[27]:
+
+
+xgb_model = xgb.XGBClassifier(n_estimators=100, learning_rate=0.1, max_depth=6).fit(x_train, y_train)
+evaluate_classification(xgb_model, "XGBoost", x_train, x_test, y_train, y_test)
+# Feature importance for XGBoost
+f_importances(abs(xgb_model.feature_importances_), features_names, top=18)
+
+
 # ## ***Build Neural Network Model***
 
 # In[26]:
