@@ -5,8 +5,9 @@
 ![Status](https://img.shields.io/badge/Status-Active-success.svg)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.17488850.svg)](https://doi.org/10.5281/zenodo.17488850)
 
-# AI-Based-Network-IDS_ML-DL
+# AI-Based-Network-IDS_ML-DL (Enterprise V2 Engine)
 
+> 🚀 **Latest Upgrades**: Implemented **Explainable AI (XAI)** decision inspection, **SMOTE Class Rebalancing** for rare exploits, **Cloud Disaster Recovery & Local Vault Mirroring**, **SQLite WAL High-Availability Storage**, **Scapy Real-Time Packet Sniffing**, **Threat Hunting Log Search**, and **1-Click IPS Whitelisting**. See **[TODAYS_ACHIEVEMENTS.md](TODAYS_ACHIEVEMENTS.md)** for details.
 
 ## Table of Contents
 - [AI-Based-Network-IDS\_ML-DL](#ai-based-network-ids_ml-dl)

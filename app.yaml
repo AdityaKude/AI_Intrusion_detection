@@ -1,0 +1,12 @@
+# Google App Engine / Google Cloud Deployment Configuration
+runtime: python310
+entrypoint: gunicorn -b :$PORT zeek_nids_v2_advanced:app
+
+instance_class: F2
+
+automatic_scaling:
+  min_instances: 1
+  max_instances: 3
+
+env_variables:
+  FLASK_ENV: "production"

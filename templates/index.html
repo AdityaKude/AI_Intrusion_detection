@@ -412,6 +412,43 @@
             border-radius: 4px;
             border: 1px solid rgba(0,240,255,0.3);
         }
+
+        /* XAI Modal Styling */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(8px);
+            z-index: 1000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-card {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-glow);
+            box-shadow: 0 0 30px rgba(0, 240, 255, 0.2);
+            border-radius: 12px;
+            width: 90%;
+            max-width: 650px;
+            padding: 2rem;
+            position: relative;
+            animation: modalFadeIn 0.3s ease;
+        }
+
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .xai-factor-item {
+            margin-top: 1rem;
+            background: var(--bg-surface);
+            padding: 0.75rem 1rem;
+            border-radius: 6px;
+            border-left: 3px solid var(--accent-cyan);
+        }
     </style>
 </head>
 <body>
@@ -432,6 +469,7 @@
                 <div class="pulse-dot" id="statusDot"></div>
                 <span id="statusText">System Idle</span>
             </div>
+            <button class="btn-toggle" style="border-color: var(--accent-purple); color: var(--accent-purple);" onclick="triggerCloudBackup()">Cloud Sync</button>
             <button class="btn-toggle" id="toggleBtn" onclick="toggleCapture()">Start Capture</button>
         </div>
     </header>
@@ -532,11 +570,223 @@
             </div>
             
         </div>
+
+        <!-- Threat Hunting & IPS Whitelist Panel -->
+        <div class="panel" style="margin-top: 1.5rem;">
+            <div class="panel-header">
+                <div class="panel-title">Threat Hunting & IPS Whitelist Management</div>
+                <button class="btn-toggle" onclick="loadActiveBlocks()">Refresh Blacklist</button>
+            </div>
+
+            <div style="display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap;">
+                <input type="text" id="searchIpInput" placeholder="Filter by IP address..." style="background:var(--bg-surface); border:1px solid var(--border-dim); color:var(--text-main); padding:0.5rem 1rem; border-radius:4px; font-family:var(--font-mono); width:250px;">
+                <select id="searchAttackSelect" style="background:var(--bg-surface); border:1px solid var(--border-dim); color:var(--text-main); padding:0.5rem 1rem; border-radius:4px; font-family:var(--font-mono);">
+                    <option value="">All Attack Verdicts</option>
+                    <option value="DoS">DoS</option>
+                    <option value="Probe">Probe</option>
+                    <option value="R2L">R2L</option>
+                    <option value="U2R">U2R</option>
+                    <option value="Normal">Normal</option>
+                </select>
+                <button class="btn-toggle" onclick="searchHistoricalLogs()">Search Logs</button>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem;">
+                <div class="table-container" style="max-height: 250px;">
+                    <h4 style="font-size:0.8rem; color:var(--text-muted); text-transform:uppercase; margin-bottom:0.5rem;">Historical Search Results</h4>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Source</th>
+                                <th>Destination</th>
+                                <th>Proto</th>
+                                <th>Verdict</th>
+                            </tr>
+                        </thead>
+                        <tbody id="searchResultsBody">
+                            <tr><td colspan="5" style="color:var(--text-muted); text-align:center;">Enter IP or select attack category to search logs.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="table-container" style="max-height: 250px;">
+                    <h4 style="font-size:0.8rem; color:var(--text-muted); text-transform:uppercase; margin-bottom:0.5rem;">Active IPS Blacklist</h4>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Blocked IP</th>
+                                <th>Reason</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="blockedIpsBody">
+                            <tr><td colspan="3" style="color:var(--text-muted); text-align:center;">No active firewall blocks.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Explainable AI (XAI) Inspection Modal -->
+    <div class="modal-overlay" id="xaiModal">
+        <div class="modal-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+                <h3 style="color:#fff; font-size:1.1rem; display:flex; align-items:center; gap:0.5rem;">
+                    🔍 AI Decision Inspection (XAI)
+                </h3>
+                <button onclick="closeXAIModal()" style="background:none; border:none; color:var(--text-muted); font-size:1.5rem; cursor:pointer;">&times;</button>
+            </div>
+            
+            <div id="xaiModalContent">
+                <!-- Injected via JS -->
+            </div>
+            
+            <div style="margin-top:1.5rem; text-align:right;">
+                <button class="btn-toggle" onclick="closeXAIModal()">Close Inspection</button>
+            </div>
+        </div>
     </div>
 
     <script>
         let isCaptureActive = false;
         let lastLogCount = 0;
+        let cachedRecentLogs = [];
+
+        function openXAIModal(index) {
+            const log = cachedRecentLogs[index];
+            if(!log || !log.xai) return;
+            
+            const modal = document.getElementById("xaiModal");
+            const content = document.getElementById("xaiModalContent");
+            const xai = log.xai;
+            const isAttack = log.is_attack;
+            
+            let factorsHtml = "";
+            (xai.top_factors || []).forEach(f => {
+                factorsHtml += `
+                    <div class="xai-factor-item" style="border-left-color: ${isAttack ? 'var(--accent-red)' : 'var(--accent-cyan)'}">
+                        <div style="display:flex; justify-content:space-between; margin-bottom:0.3rem;">
+                            <span style="font-family:var(--font-mono); font-weight:700; color:#fff;">${f.base_feature}</span>
+                            <span style="font-family:var(--font-mono); color:${isAttack ? '#ff4444' : '#00f0ff'}">${f.impact_percentage}% Impact</span>
+                        </div>
+                        <div style="font-size:0.8rem; color:var(--text-muted);">${f.description}</div>
+                        <div class="bar-track" style="margin-top:0.4rem; height:4px;">
+                            <div class="bar-fill" style="width:${f.impact_percentage}%; background:${isAttack ? 'linear-gradient(90deg, #ff0080, #ff0000)' : 'linear-gradient(90deg, #0070f3, #00f0ff)'}"></div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            content.innerHTML = `
+                <div style="display:flex; gap:1rem; align-items:center; margin-bottom:1rem; background:var(--bg-surface); padding:1rem; border-radius:8px;">
+                    <div>
+                        <div style="font-size:0.75rem; color:var(--text-muted);">AI PREDICTION VERDICT</div>
+                        <div style="font-size:1.5rem; font-family:var(--font-mono); font-weight:700; color:${isAttack ? '#ff4444' : '#44ff44'}">${xai.verdict}</div>
+                    </div>
+                    <div style="border-left:1px solid var(--border-dim); padding-left:1rem; font-size:0.85rem; color:#ccc;">
+                        <strong>Target:</strong> ${log.source} &rarr; ${log.destination} (${log.protocol})
+                    </div>
+                </div>
+                
+                <div style="font-size:0.9rem; line-height:1.4; color:#ddd; margin-bottom:1rem; background:rgba(0,112,243,0.05); padding:0.8rem; border-radius:6px; border:1px solid rgba(0,112,243,0.2);">
+                    <strong>💡 AI Rationale:</strong> ${xai.summary}
+                </div>
+                
+                <h4 style="font-size:0.8rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; margin-top:1rem;">Top Contributing Features</h4>
+                ${factorsHtml}
+            `;
+            
+            modal.style.display = "flex";
+        }
+
+        function closeXAIModal() {
+            document.getElementById("xaiModal").style.display = "none";
+        }
+
+        async function triggerCloudBackup() {
+            try {
+                const res = await fetch("/api/cloud_backup", { method: "POST" });
+                const data = await res.json();
+                alert(data.message || "Cloud Backup Triggered Successfully!");
+            } catch (err) {
+                alert("Cloud Backup Error: " + err);
+            }
+        }
+
+        async function searchHistoricalLogs() {
+            const ip = document.getElementById("searchIpInput").value;
+            const attack = document.getElementById("searchAttackSelect").value;
+            const tbody = document.getElementById("searchResultsBody");
+            
+            try {
+                const res = await fetch(`/api/logs/search?ip=${encodeURIComponent(ip)}&attack=${encodeURIComponent(attack)}&limit=30`);
+                const results = await res.json();
+                tbody.innerHTML = "";
+                
+                if(results.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="5" style="color:var(--text-muted); text-align:center;">No matching logs found.</td></tr>`;
+                    return;
+                }
+                
+                results.forEach(log => {
+                    let tr = document.createElement("tr");
+                    if(log.is_attack) tr.className = "row-anomaly";
+                    tr.innerHTML = `
+                        <td style="color:#888">${log.timestamp}</td>
+                        <td>${log.source}</td>
+                        <td>${log.destination}</td>
+                        <td>${log.protocol}</td>
+                        <td><span class="badge ${log.is_attack ? 'anomaly' : 'normal'}">${log.prediction}</span></td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch(err) {
+                console.error("Search Error:", err);
+            }
+        }
+
+        async function loadActiveBlocks() {
+            const tbody = document.getElementById("blockedIpsBody");
+            try {
+                const res = await fetch("/api/active_blocks");
+                const blocks = await res.json();
+                tbody.innerHTML = "";
+                
+                if(blocks.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="3" style="color:var(--text-muted); text-align:center;">No active firewall blocks.</td></tr>`;
+                    return;
+                }
+                
+                blocks.forEach(b => {
+                    let tr = document.createElement("tr");
+                    tr.innerHTML = `
+                        <td style="color:#ff4444">${b.ip}</td>
+                        <td><span class="badge anomaly">${b.reason}</span></td>
+                        <td><button style="background:rgba(0,255,0,0.1); border:1px solid var(--accent-green); color:#44ff44; padding:0.2rem 0.5rem; border-radius:4px; cursor:pointer; font-family:var(--font-mono);" onclick="unblockIP('${b.ip}')">Unblock</button></td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch(err) {
+                console.error("Load Blocks Error:", err);
+            }
+        }
+
+        async function unblockIP(ip) {
+            if(!confirm(`Are you sure you want to unblock and whitelist ${ip}?`)) return;
+            try {
+                await fetch("/api/unblock_ip", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({ ip: ip })
+                });
+                loadActiveBlocks();
+            } catch(err) {
+                alert("Unblock Error: " + err);
+            }
+        }
 
         async function toggleCapture() {
             isCaptureActive = !isCaptureActive;
@@ -571,6 +821,8 @@
             try {
                 const res = await fetch("/api/live_stats");
                 const data = await res.json();
+                
+                cachedRecentLogs = data.recent_logs || [];
                 
                 // Metrics
                 const total = data.stats.total_captured;
@@ -623,6 +875,9 @@
                         const isAnom = log.is_attack;
                         let tr = document.createElement("tr");
                         tr.className = isAnom ? 'row-anomaly' : '';
+                        tr.style.cursor = 'pointer';
+                        tr.setAttribute('onclick', `openXAIModal(${index})`);
+                        tr.setAttribute('title', 'Click to inspect AI decision (XAI)');
                         
                         // Add animation class slightly staggered
                         tr.style.animationDelay = `${index * 0.02}s`;
@@ -634,7 +889,7 @@
                             <td>${log.destination}</td>
                             <td>${log.protocol}</td>
                             <td>${log.length} B</td>
-                            <td><span class="badge ${isAnom ? 'anomaly' : 'normal'}">${log.prediction}</span></td>
+                            <td><span class="badge ${isAnom ? 'anomaly' : 'normal'}">${log.prediction} 🔍</span></td>
                         `;
                         tbody.appendChild(tr);
                     });
@@ -647,6 +902,7 @@
         }
 
         setInterval(pollData, 1000);
+        loadActiveBlocks();
     </script>
 </body>
 </html>

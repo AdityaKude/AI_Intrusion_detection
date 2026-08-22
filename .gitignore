@@ -20,5 +20,9 @@ venv/
 nsl-kdd/index.html
 *_backup.pkl
 
+# Environment credentials
+.env
+cloud_vault_mirror/
+
 # Large model files > 100MB
 unsw_nb15_improvements/rf_model_unsw.pkl

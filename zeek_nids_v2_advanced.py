@@ -9,6 +9,8 @@ import pandas as pd
 import numpy as np
 import joblib
 from flask import Flask, render_template, jsonify, request
+import cloud_recovery
+from xai_explainer import explain_prediction
 
 app = Flask(__name__)
 
@@ -20,6 +22,10 @@ DB_NAME = "database/nids_logs.db"
 def init_db():
     conn = sqlite3.connect(DB_NAME)
     c = conn.cursor()
+    # Enable WAL mode for high-throughput non-blocking concurrent reads & writes
+    c.execute("PRAGMA journal_mode=WAL;")
+    c.execute("PRAGMA synchronous=NORMAL;")
+    
     # Permanent Traffic Log Table
     c.execute('''CREATE TABLE IF NOT EXISTS traffic_logs
                  (id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -119,6 +125,12 @@ def resource_cleanup_thread():
             attack_counts_per_ip.clear()
             last_ip_cache_clear = now
             print(f"[CLEANUP] RAM: cleared {old_count} IP attack counter entries")
+
+        # --- FIX 4: Cloud Sync & Backup ---
+        try:
+            cloud_recovery.send_heartbeat()
+        except Exception:
+            pass
 
 # ==========================================
 # 4. ACTIVE PREVENTION & ALERTING (IPS & Webhooks)
@@ -298,6 +310,85 @@ def check_threat_intelligence(ip):
             
     return False
 
+def scapy_live_sniffer():
+    """
+    Real-time Packet Capture Sniffer powered by Scapy.
+    Captures live network traffic from host interfaces and appends formatted records to conn.log.
+    """
+    try:
+        from scapy.all import sniff, IP, IPv6, TCP, UDP, ICMP
+    except Exception as e:
+        print(f"[Sniffer] Scapy socket capture fallback: {e}")
+        return
+
+    def packet_callback(pkt):
+        if not capture_active:
+            return
+            
+        ts = time.time()
+        uid = f"C{int(ts*1000)%1000000:06d}"
+        
+        src, dst = "127.0.0.1", "127.0.0.1"
+        sport, dport = 0, 0
+        proto = "tcp"
+        length = len(pkt)
+        state = "SF"
+        service = "private"
+        
+        if pkt.haslayer(IP):
+            src = pkt[IP].src
+            dst = pkt[IP].dst
+        elif pkt.haslayer(IPv6):
+            src = pkt[IPv6].src
+            dst = pkt[IPv6].dst
+        else:
+            return # Non-IP frame
+            
+        if pkt.haslayer(TCP):
+            proto = "tcp"
+            sport = pkt[TCP].sport
+            dport = pkt[TCP].dport
+            if dport in [80, 443] or sport in [80, 443]:
+                service = "http"
+            elif dport in [21, 20] or sport in [21, 20]:
+                service = "ftp"
+            elif dport == 22 or sport == 22:
+                service = "ssh"
+            elif dport == 53 or sport == 53:
+                service = "dns"
+            else:
+                service = "private"
+                
+            flags = str(pkt[TCP].flags)
+            if 'S' in flags and 'A' not in flags: state = "S0"
+            elif 'R' in flags: state = "REJ"
+            else: state = "SF"
+            
+        elif pkt.haslayer(UDP):
+            proto = "udp"
+            sport = pkt[UDP].sport
+            dport = pkt[UDP].dport
+            service = "dns" if (dport == 53 or sport == 53) else "private"
+            state = "SF"
+        elif pkt.haslayer(ICMP):
+            proto = "icmp"
+            service = "eco_i"
+            state = "SF"
+            
+        # Append formatted connection to conn.log
+        line = f"{ts:.6f}\t{uid}\t{src}\t{sport}\t{dst}\t{dport}\t{proto}\t{service}\t0.001\t{length}\t0\t{state}\n"
+        try:
+            with open("conn.log", "a") as f:
+                f.write(line)
+        except Exception:
+            pass
+
+    print("[*] Scapy Live Network Sniffer Online (Capturing real-time interface packets)...")
+    try:
+        sniff(prn=packet_callback, store=0)
+    except Exception as err:
+        print(f"[Sniffer Info] Live raw socket sniffing notice: {err}")
+
 def zeek_listener():
     log_path = "conn.log"
     if not os.path.exists(log_path):
@@ -353,11 +444,12 @@ def zeek_listener():
             stats["protocol_distribution"][proto_safe] += 1
         stats["total_captured"] += 1
         
-        # INFERENCE
+        # INFERENCE & EXPLAINABLE AI (XAI)
         df = pd.DataFrame([full_features])
         try:
             processed_df = live_preprocess(df)
             prediction = rf_model.predict(processed_df)[0]
+            xai_details = explain_prediction(full_features, processed_df, rf_model)
         except Exception as e: 
             print(f"Prediction Error: {e}")
             continue
@@ -379,7 +471,8 @@ def zeek_listener():
         log_entry = {
             "timestamp": timestamp, "source": src, "destination": dst,
             "protocol": proto.upper(), "length": src_bytes + dst_bytes,
-            "prediction": result_label, "is_attack": is_attack
+            "prediction": result_label, "is_attack": is_attack,
+            "xai": xai_details
         }
         live_logs.appendleft(log_entry)
         
@@ -445,7 +538,101 @@ def get_storage_stats():
     info["ip_cache_max_age_sec"] = IP_CACHE_MAX_AGE
     return jsonify(info)
 
+@app.route("/api/logs/search", methods=["GET"])
+def search_logs():
+    """Search historical SQLite traffic logs by IP, attack type, or protocol."""
+    query_ip = request.args.get("ip", "").strip()
+    attack_type = request.args.get("attack", "").strip()
+    limit = int(request.args.get("limit", 50))
+    
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    
+    sql = "SELECT timestamp, source, destination, protocol, length, prediction, is_attack FROM traffic_logs WHERE 1=1"
+    params = []
+    
+    if query_ip:
+        sql += " AND (source LIKE ? OR destination LIKE ?)"
+        params.extend([f"%{query_ip}%", f"%{query_ip}%"])
+    if attack_type:
+        sql += " AND prediction = ?"
+        params.append(attack_type)
+        
+    sql += " ORDER BY id DESC LIMIT ?"
+    params.append(limit)
+    
+    rows = c.execute(sql, params).fetchall()
+    conn.close()
+    
+    results = [
+        {"timestamp": r[0], "source": r[1], "destination": r[2], 
+         "protocol": r[3], "length": r[4], "prediction": r[5], "is_attack": bool(r[6])}
+        for r in rows
+    ]
+    return jsonify(results)
+
+@app.route("/api/active_blocks", methods=["GET"])
+def get_active_blocks():
+    """Returns currently blocked IPs from the SQLite database."""
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    rows = c.execute("SELECT ip, reason, timestamp FROM active_blocks ORDER BY rowid DESC").fetchall()
+    conn.close()
+    return jsonify([{"ip": r[0], "reason": r[1], "timestamp": r[2]} for r in rows])
+
+@app.route("/api/unblock_ip", methods=["POST"])
+def unblock_ip():
+    """Remove IP from blocked cache and active database table."""
+    data = request.json or {}
+    ip = data.get("ip", "").strip()
+    if not ip:
+        return jsonify({"status": "error", "message": "IP required"}), 400
+        
+    if ip in blocked_ips_cache:
+        blocked_ips_cache.remove(ip)
+        
+    if ip in attack_counts_per_ip:
+        del attack_counts_per_ip[ip]
+        
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    c.execute("DELETE FROM active_blocks WHERE ip = ?", (ip,))
+    conn.commit()
+    conn.close()
+    
+    # Optionally unblock OS Firewall rule
+    import subprocess, platform
+    try:
+        if platform.system() == "Windows":
+            subprocess.run(["netsh", "advfirewall", "firewall", "delete", "rule", f"name=NIDS_Block", f"remoteip={ip}"], stdout=subprocess.DEVNULL)
+        else:
+            subprocess.run(["sudo", "iptables", "-D", "INPUT", "-s", ip, "-j", "DROP"], stdout=subprocess.DEVNULL)
+    except Exception:
+        pass
+        
+    print(f"[IPS] Unblocked & whitelisted IP: {ip}")
+    return jsonify({"status": "success", "unblocked_ip": ip})
+
+@app.route("/api/cloud_backup", methods=["POST"])
+def trigger_cloud_backup():
+    """Triggers an immediate cloud backup routine."""
+    try:
+        cloud_recovery.backup_to_cloud()
+        return jsonify({"status": "success", "message": "Cloud backup triggered successfully"})
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
 if __name__ == "__main__":
+    # Automatic Crash Recovery Check on Startup
+    required_files = [DB_NAME, "rf_model_multi.pkl", "scaler_multi.pkl", "encoder_multi.pkl"]
+    if any(not os.path.exists(f) for f in required_files):
+        print("[!] System crash or missing state detected. Triggering Automatic Cloud Recovery...")
+        cloud_recovery.restore_from_cloud()
+
+    # Start Scapy live sniffer thread (captures real-time interface packets)
+    sniffer_t = threading.Thread(target=scapy_live_sniffer, daemon=True)
+    sniffer_t.start()
+    
     # Start Zeek listener thread
     t = threading.Thread(target=zeek_listener, daemon=True)
     t.start()
