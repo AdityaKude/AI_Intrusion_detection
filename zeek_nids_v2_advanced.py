@@ -12,6 +12,18 @@ from flask import Flask, render_template, jsonify, request
 import cloud_recovery
 from xai_explainer import explain_prediction
 
+# Automatic .env file loader
+def load_dotenv_file(filepath=".env"):
+    if os.path.exists(filepath):
+        with open(filepath, "r") as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    key, val = line.split("=", 1)
+                    os.environ[key.strip()] = val.strip()
+
+load_dotenv_file()
+
 app = Flask(__name__)
 
 # ==========================================
@@ -141,7 +153,7 @@ attack_counts_per_ip = {}  # Track repeated attacks from IPs
 def trigger_webhook_alert(source_ip, attack_type):
     """
     Automated Alerting System.
-    Makes an HTTP POST request to Slack/Discord webhooks to alert administrators.
+    Makes HTTP POST requests to Slack/Discord webhooks to alert administrators.
     """
     alert_msg = f"[CRITICAL SECURITY ALERT] Multiple {attack_type} attacks detected from {source_ip}! Engaging IPS..."
     print(f"\n{alert_msg}\n")
@@ -150,15 +162,25 @@ def trigger_webhook_alert(source_ip, attack_type):
     with open("security_alerts.log", "a") as f:
         f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} - {alert_msg}\n")
         
-    # Real Webhook Call (Placeholder for Discord/Slack)
-    # Replace the URL below with your actual webhook URL
-    WEBHOOK_URL = "https://discord.com/api/webhooks/YOUR_ID/YOUR_TOKEN"
-    if "YOUR_ID" not in WEBHOOK_URL:
+    import requests
+    
+    # Discord Webhook
+    discord_url = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
+    if discord_url and "YOUR_ID" not in discord_url:
         try:
-            import requests
-            requests.post(WEBHOOK_URL, json={"content": f"🚨 **IPS Alert:** {attack_type} detected from `{source_ip}`. Action: Blocked."})
+            requests.post(discord_url, json={"content": f"🚨 **NIDS IPS Alert:** {attack_type} attack detected from `{source_ip}`! **Action:** IP Blacklisted & Blocked."}, timeout=3)
+            print(f"[Webhook] Alert successfully pushed to Discord!")
         except Exception as e:
-            print(f"[Webhook Error] Could not send alert: {e}")
+            print(f"[Webhook Error] Discord post failed: {e}")
+
+    # Slack Webhook
+    slack_url = os.environ.get("SLACK_WEBHOOK_URL", "").strip()
+    if slack_url and "YOUR" not in slack_url:
+        try:
+            requests.post(slack_url, json={"text": f"🚨 *NIDS IPS Alert:* {attack_type} attack detected from `{source_ip}`! *Action:* IP Blacklisted & Blocked."}, timeout=3)
+            print(f"[Webhook] Alert successfully pushed to Slack!")
+        except Exception as e:
+            print(f"[Webhook Error] Slack post failed: {e}")
 
 def block_attacker_ip(ip, reason):
     """
