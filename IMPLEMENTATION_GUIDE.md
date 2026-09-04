@@ -1,6 +1,6 @@
 # 🛠️ NIDS/IPS Advanced Features & Cloud Recovery Implementation Guide
 
-This guide provides step-by-step instructions and production-ready code modules to implement **Class Rebalancing (SMOTE)**, **Dashboard Threat Hunting UI**, and the **Cloud Recovery & Backup System** for your AI-Based Network Intrusion Detection & Prevention System.
+This guide provides step-by-step instructions and production-ready code modules to implement **Class Rebalancing (SMOTE)**, **Dashboard Threat Hunting UI**, and the **Cloud Recovery & Backup System** for our AI-Based Network Intrusion Detection & Prevention System.
 
 ---
 

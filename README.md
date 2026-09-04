@@ -79,7 +79,7 @@
 
 ### 3. 📡 Real-Time Packet Sniffing ([zeek_nids_v2_advanced.py](file:///c:/Users/kudea/OneDrive/Desktop/Major/AI-Based-Network-IDS_ML-DL/zeek_nids_v2_advanced.py))
 - Powered by **Scapy** and **Npcap** raw socket capture.
-- Captures live TCP, UDP, and ICMP frames directly from your host machine's Wi-Fi / Ethernet interface.
+- Captures live TCP, UDP, and ICMP frames directly from our host machine's Wi-Fi / Ethernet interface.
 
 ### 4. 🛡️ Active IPS & Webhook Alerting
 - **Intrusion Prevention System (IPS)**: Automatically blocks suspicious IPs after 3 threshold violations.
