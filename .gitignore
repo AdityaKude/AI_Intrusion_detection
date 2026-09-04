@@ -1,8 +1,9 @@
 
 # Zeek & Database Logs
 *.log
+*.bak
 zeek_logs/
-database/*.db
+database/
 execution_logs/
 
 # Python auto-generated

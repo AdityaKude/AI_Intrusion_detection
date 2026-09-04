@@ -5,6 +5,17 @@ import sqlite3
 import argparse
 
 # Configuration
+def load_dotenv(filepath=".env"):
+    if os.path.exists(filepath):
+        with open(filepath, "r") as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    key, val = line.split("=", 1)
+                    os.environ[key.strip()] = val.strip()
+
+load_dotenv()
+
 AWS_BUCKET_NAME = os.environ.get("NIDS_CLOUD_BUCKET", "nids-disaster-recovery-vault")
 AWS_REGION      = os.environ.get("AWS_DEFAULT_REGION", "us-east-1")
 
