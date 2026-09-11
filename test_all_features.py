@@ -98,7 +98,7 @@ assert res.status_code == 200, f"/api/storage_stats returned {res.status_code}"
 print("  [+] GET /api/storage_stats: PASS (200 OK)")
 
 # Insert test block & test search/unblock endpoints
-conn = sqlite3.connect(DB_NAME)
+conn = sqlite3.connect(DB_NAME, timeout=10)
 conn.execute("INSERT OR REPLACE INTO active_blocks VALUES ('192.168.1.99', 'Test DoS Attack', ?)", (time.strftime('%H:%M:%S'),))
 conn.execute("INSERT INTO traffic_logs (timestamp, source, destination, protocol, length, prediction, is_attack) VALUES (?, '192.168.1.99', '10.0.0.1', 'TCP', 500, 'DoS', 1)", (time.strftime('%H:%M:%S'),))
 conn.commit()

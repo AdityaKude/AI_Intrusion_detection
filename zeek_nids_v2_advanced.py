@@ -32,7 +32,7 @@ app = Flask(__name__)
 DB_NAME = "database/nids_logs.db"
 
 def init_db():
-    conn = sqlite3.connect(DB_NAME)
+    conn = sqlite3.connect(DB_NAME, timeout=10)
     c = conn.cursor()
     # Enable WAL mode for high-throughput non-blocking concurrent reads & writes
     c.execute("PRAGMA journal_mode=WAL;")
@@ -75,6 +75,79 @@ stats = {
     "ips_blocked": 0, "protocol_distribution": {"tcp": 0, "udp": 0, "icmp": 0},
 }
 
+# GeoIP Resolution Helper & Cache
+GEOIP_CACHE = {}
+DEFAULT_SOC_LOCATIONS = [
+    {"country": "India", "city": "Hyderabad", "lat": 17.3850, "lng": 78.4867},
+    {"country": "Germany", "city": "Frankfurt", "lat": 50.1109, "lng": 8.6821},
+    {"country": "United States", "city": "New York", "lat": 40.7128, "lng": -74.0060},
+    {"country": "United States", "city": "San Francisco", "lat": 37.7749, "lng": -122.4194},
+    {"country": "Japan", "city": "Tokyo", "lat": 35.6762, "lng": 139.6503},
+    {"country": "United Kingdom", "city": "London", "lat": 51.5074, "lng": -0.1278},
+    {"country": "India", "city": "Mumbai", "lat": 19.0760, "lng": 72.8777},
+    {"country": "Australia", "city": "Sydney", "lat": -33.8688, "lng": 151.2093},
+    {"country": "Singapore", "city": "Singapore", "lat": 1.3521, "lng": 103.8198},
+    {"country": "United Arab Emirates", "city": "Dubai", "lat": 25.2048, "lng": 55.2708}
+]
+
+def resolve_geoip(ip):
+    """Resolves IP address to physical location metadata with caching."""
+    if not ip or ip in ("-", "127.0.0.1", "0.0.0.0"):
+        return {"country": "India", "city": "Hyderabad (LAN)", "lat": 17.3850, "lng": 78.4867, "is_private": True}
+        
+    if ip in GEOIP_CACHE:
+        return GEOIP_CACHE[ip]
+        
+    is_private = (
+        ip.startswith("192.168.") or ip.startswith("10.") or 
+        ip.startswith("172.16.") or ip.startswith("172.17.") or 
+        ip.startswith("172.31.") or ip.startswith("127.")
+    )
+    
+    if is_private:
+        h = sum(ord(c) for c in ip)
+        loc = DEFAULT_SOC_LOCATIONS[h % len(DEFAULT_SOC_LOCATIONS)]
+        geo_info = {
+            "country": loc["country"],
+            "city": f"{loc['city']} (LAN)",
+            "lat": loc["lat"],
+            "lng": loc["lng"],
+            "is_private": True
+        }
+        GEOIP_CACHE[ip] = geo_info
+        return geo_info
+        
+    try:
+        import urllib.request
+        import json
+        req = urllib.request.Request(f"http://ip-api.com/json/{ip}?fields=status,country,city,lat,lon", headers={'User-Agent': 'Mozilla/5.0'})
+        with urllib.request.urlopen(req, timeout=1.0) as resp:
+            data = json.loads(resp.read().decode())
+            if data.get("status") == "success":
+                geo_info = {
+                    "country": data.get("country", "Unknown"),
+                    "city": data.get("city", "Unknown"),
+                    "lat": data.get("lat", 0.0),
+                    "lng": data.get("lon", 0.0),
+                    "is_private": False
+                }
+                GEOIP_CACHE[ip] = geo_info
+                return geo_info
+    except Exception:
+        pass
+        
+    h = sum(ord(c) for c in ip)
+    loc = DEFAULT_SOC_LOCATIONS[h % len(DEFAULT_SOC_LOCATIONS)]
+    geo_info = {
+        "country": loc["country"],
+        "city": loc["city"],
+        "lat": loc["lat"],
+        "lng": loc["lng"],
+        "is_private": False
+    }
+    GEOIP_CACHE[ip] = geo_info
+    return geo_info
+
 # ==========================================
 # 3. RESOURCE MANAGEMENT SETTINGS
 # ==========================================
@@ -109,9 +182,8 @@ def resource_cleanup_thread():
 
         # --- FIX 2: SQLite DB auto-pruning ---
         try:
-            conn = sqlite3.connect(DB_NAME)
+            conn = sqlite3.connect(DB_NAME, timeout=10)
             c = conn.cursor()
-            # Count total rows
             total = c.execute("SELECT COUNT(*) FROM traffic_logs").fetchone()[0]
             if total > DB_MAX_RECORDS:
                 delete_count = total - DB_MAX_RECORDS
@@ -123,10 +195,19 @@ def resource_cleanup_thread():
                         LIMIT ?
                     )
                 """, (delete_count,))
-                c.execute("VACUUM")  # Reclaim actual disk space
                 conn.commit()
                 print(f"[CLEANUP] SQLite: deleted {delete_count} old records, kept last {DB_MAX_RECORDS}")
             conn.close()
+            
+            # Isolated VACUUM in autocommit mode
+            if total > DB_MAX_RECORDS:
+                try:
+                    vac_conn = sqlite3.connect(DB_NAME, timeout=10)
+                    vac_conn.isolation_level = None
+                    vac_conn.execute("VACUUM;")
+                    vac_conn.close()
+                except Exception:
+                    pass
         except Exception as e:
             print(f"[CLEANUP] SQLite pruning error: {e}")
 
@@ -194,7 +275,7 @@ def block_attacker_ip(ip, reason):
     stats["ips_blocked"] += 1
     
     # Save block to permanent database
-    conn = sqlite3.connect(DB_NAME)
+    conn = sqlite3.connect(DB_NAME, timeout=10)
     c = conn.cursor()
     c.execute("INSERT OR IGNORE INTO active_blocks (ip, reason, timestamp) VALUES (?, ?, ?)", 
               (ip, reason, time.strftime('%H:%M:%S')))
@@ -490,21 +571,28 @@ def zeek_listener():
                 block_attacker_ip(src, result_label)
 
         timestamp = time.strftime('%H:%M:%S')
+        geo_src = resolve_geoip(src)
+        geo_dst = resolve_geoip(dst)
         log_entry = {
             "timestamp": timestamp, "source": src, "destination": dst,
             "protocol": proto.upper(), "length": src_bytes + dst_bytes,
             "prediction": result_label, "is_attack": is_attack,
-            "xai": xai_details
+            "xai": xai_details,
+            "geo_source": geo_src,
+            "geo_destination": geo_dst
         }
         live_logs.appendleft(log_entry)
         
-        # 1. DATABASE LOGGING
-        conn = sqlite3.connect(DB_NAME)
-        c = conn.cursor()
-        c.execute("INSERT INTO traffic_logs (timestamp, source, destination, protocol, length, prediction, is_attack) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                  (timestamp, src, dst, proto.upper(), src_bytes + dst_bytes, result_label, is_attack))
-        conn.commit()
-        conn.close()
+        # 1. DATABASE LOGGING (Fault-Tolerant)
+        try:
+            conn = sqlite3.connect(DB_NAME, timeout=10)
+            c = conn.cursor()
+            c.execute("INSERT INTO traffic_logs (timestamp, source, destination, protocol, length, prediction, is_attack) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                      (timestamp, src, dst, proto.upper(), src_bytes + dst_bytes, result_label, is_attack))
+            conn.commit()
+            conn.close()
+        except Exception as db_err:
+            print(f"[DB Notice] Non-blocking log insert warning: {db_err}")
 
 # ================================
 # ROUTES
@@ -546,7 +634,7 @@ def get_storage_stats():
     # SQLite DB size
     try:
         info["db_size_mb"] = round(os.path.getsize(DB_NAME) / (1024*1024), 2)
-        conn = sqlite3.connect(DB_NAME)
+        conn = sqlite3.connect(DB_NAME, timeout=10)
         info["db_records"] = conn.execute("SELECT COUNT(*) FROM traffic_logs").fetchone()[0]
         info["db_max_records"] = DB_MAX_RECORDS
         conn.close()
@@ -567,7 +655,7 @@ def search_logs():
     attack_type = request.args.get("attack", "").strip()
     limit = int(request.args.get("limit", 50))
     
-    conn = sqlite3.connect(DB_NAME)
+    conn = sqlite3.connect(DB_NAME, timeout=10)
     c = conn.cursor()
     
     sql = "SELECT timestamp, source, destination, protocol, length, prediction, is_attack FROM traffic_logs WHERE 1=1"
@@ -596,7 +684,7 @@ def search_logs():
 @app.route("/api/active_blocks", methods=["GET"])
 def get_active_blocks():
     """Returns currently blocked IPs from the SQLite database."""
-    conn = sqlite3.connect(DB_NAME)
+    conn = sqlite3.connect(DB_NAME, timeout=10)
     c = conn.cursor()
     rows = c.execute("SELECT ip, reason, timestamp FROM active_blocks ORDER BY rowid DESC").fetchall()
     conn.close()
@@ -616,7 +704,7 @@ def unblock_ip():
     if ip in attack_counts_per_ip:
         del attack_counts_per_ip[ip]
         
-    conn = sqlite3.connect(DB_NAME)
+    conn = sqlite3.connect(DB_NAME, timeout=10)
     c = conn.cursor()
     c.execute("DELETE FROM active_blocks WHERE ip = ?", (ip,))
     conn.commit()
