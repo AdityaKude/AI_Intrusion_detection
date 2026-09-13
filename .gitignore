@@ -27,3 +27,8 @@ cloud_vault_mirror/
 
 # Large model files > 100MB
 unsw_nb15_improvements/rf_model_unsw.pkl
+
+# Project Reports (Kept local only)
+OFFICIAL_PROJECT_REPORT.md
+COMPLETE_50PAGE_MAJOR_PROJECT_REPORT.md
+
