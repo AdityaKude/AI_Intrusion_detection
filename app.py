@@ -8,6 +8,7 @@ import numpy as np
 import joblib
 from flask import Flask, render_template, jsonify, request
 from scapy.all import sniff, IP, TCP, UDP, ICMP
+from xai_explainer import explain_prediction
 
 app = Flask(__name__)
 
@@ -126,6 +127,8 @@ def packet_callback(packet):
     else:
         stats["attacks_detected"] += 1
 
+    xai_details = explain_prediction(features, processed_df, rf_model)
+
     log_entry = {
         "timestamp": time.strftime('%H:%M:%S'),
         "source": info["src"],
@@ -133,7 +136,8 @@ def packet_callback(packet):
         "protocol": info["protocol"].upper(),
         "length": info["length"],
         "prediction": result_label,
-        "is_attack": bool(result_label != "Normal")
+        "is_attack": bool(result_label != "Normal"),
+        "xai": xai_details
     }
     live_logs.appendleft(log_entry)
 
@@ -209,6 +213,8 @@ def simulate_packet():
     else:
         stats["attacks_detected"] += 1
 
+    xai_details = explain_prediction(features, processed_df, rf_model)
+
     log_entry = {
         "timestamp": time.strftime('%H:%M:%S'),
         "source": info["src"],
@@ -216,7 +222,8 @@ def simulate_packet():
         "protocol": info["protocol"].upper(),
         "length": info["length"],
         "prediction": result_label,
-        "is_attack": bool(result_label != "Normal")
+        "is_attack": bool(result_label != "Normal"),
+        "xai": xai_details
     }
     live_logs.appendleft(log_entry)
 
