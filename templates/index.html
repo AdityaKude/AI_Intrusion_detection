@@ -796,6 +796,64 @@
         .xai-bar-fill.danger {
             background: linear-gradient(90deg, var(--amber-yellow), var(--rose-red));
         }
+
+        /* Model Selector Toggle */
+        .model-selector {
+            display: flex;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-dim);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .model-btn {
+            background: transparent;
+            color: var(--text-secondary);
+            border: none;
+            padding: 0.4rem 0.75rem;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-family: var(--font-mono);
+            white-space: nowrap;
+        }
+
+        .model-btn:hover {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-primary);
+        }
+
+        .model-btn.active {
+            background: linear-gradient(135deg, var(--blue-accent), #2563eb);
+            color: #ffffff;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.3);
+        }
+
+        .model-btn.disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .model-badge {
+            font-family: var(--font-mono);
+            font-size: 0.675rem;
+            padding: 0.15rem 0.45rem;
+            border-radius: 4px;
+            font-weight: 700;
+        }
+
+        .model-badge.rf {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--emerald-green);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        .model-badge.dl {
+            background: rgba(139, 92, 246, 0.15);
+            color: var(--purple-accent);
+            border: 1px solid rgba(139, 92, 246, 0.3);
+        }
     </style>
 </head>
 <body>
@@ -834,6 +892,17 @@
             </div>
 
             <button class="btn-secondary" onclick="triggerCloudBackup()">☁️ Cloud Sync</button>
+
+            <!-- Model Selector -->
+            <div class="model-selector" id="modelSelector">
+                <button class="model-btn active" id="btnRF" onclick="switchModel('rf')" title="Random Forest Classifier">
+                    🌲 RF
+                </button>
+                <button class="model-btn" id="btnDL" onclick="switchModel('dl')" title="Deep Neural Network">
+                    🧠 DNN
+                </button>
+            </div>
+
             <button class="btn-action" id="toggleBtn" onclick="toggleCapture()">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
                 Start Capture
@@ -1277,6 +1346,11 @@
                     <div style="border-left:1px solid var(--border-dim); padding-left:1rem; font-size:0.85rem; color:#cbd5e1;">
                         <strong>Target Flow:</strong> ${log.source} &rarr; ${log.destination} (${log.protocol})
                     </div>
+                    <div style="margin-left:auto; text-align:right;">
+                        <div style="font-size:0.65rem; color:var(--text-muted); text-transform:uppercase;">Model Engine</div>
+                        <span class="model-badge ${xai.model_used && xai.model_used.includes('DNN') ? 'dl' : 'rf'}">${xai.model_used || 'Random Forest'}</span>
+                        ${xai.confidence ? `<div style="font-size:0.7rem; color:var(--cyan-glow); font-family:var(--font-mono); margin-top:2px;">${xai.confidence}% confidence</div>` : ''}
+                    </div>
                 </div>
                 
                 <div style="font-size:0.85rem; line-height:1.45; color:#e2e8f0; margin-bottom:1rem; background:rgba(59,130,246,0.08); padding:0.85rem; border-radius:8px; border:1px solid rgba(59,130,246,0.25);">
@@ -1292,6 +1366,51 @@
 
         function closeXAIModal() {
             document.getElementById("xaiModal").style.display = "none";
+        }
+
+        // ========================================
+        // MODEL SWITCHING (RF <-> DL)
+        // ========================================
+        let activeModel = "rf";
+        let dlAvailable = false;
+
+        async function switchModel(model) {
+            if (model === "dl" && !dlAvailable) {
+                alert("⚠️ Deep Learning model not available.\nRun 'python train_dl_model.py' to train it first.");
+                return;
+            }
+            try {
+                const res = await fetch("/api/switch_model", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ model: model })
+                });
+                const data = await res.json();
+                if (data.status === "success") {
+                    activeModel = data.active_model;
+                    updateModelUI();
+                } else {
+                    alert(data.message || "Model switch failed.");
+                }
+            } catch (err) {
+                console.error("Model switch error:", err);
+            }
+        }
+
+        function updateModelUI() {
+            const btnRF = document.getElementById("btnRF");
+            const btnDL = document.getElementById("btnDL");
+            
+            btnRF.classList.toggle("active", activeModel === "rf");
+            btnDL.classList.toggle("active", activeModel === "dl");
+            
+            if (!dlAvailable) {
+                btnDL.classList.add("disabled");
+                btnDL.title = "DL model not trained yet — run 'python train_dl_model.py'";
+            } else {
+                btnDL.classList.remove("disabled");
+                btnDL.title = "Deep Neural Network";
+            }
         }
 
         async function triggerCloudBackup() {
@@ -1416,6 +1535,13 @@
                 const data = await res.json();
                 
                 cachedRecentLogs = data.recent_logs || [];
+                
+                // Update model status from server
+                if (data.active_model) {
+                    activeModel = data.active_model;
+                    dlAvailable = data.dl_available || false;
+                    updateModelUI();
+                }
                 
                 // Metrics
                 const total = data.stats.total_captured || 0;

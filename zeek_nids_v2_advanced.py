@@ -9,7 +9,6 @@ import pandas as pd
 import numpy as np
 import joblib
 from flask import Flask, render_template, jsonify, request
-import cloud_recovery
 from xai_explainer import explain_prediction
 
 # Automatic .env file loader
@@ -54,7 +53,7 @@ def init_db():
 init_db()
 
 # ==========================================
-# 2. MACHINE LEARNING ENGINE
+# 2. MACHINE LEARNING ENGINE (RF + DL Dual Model Support)
 # ==========================================
 print("[*] Loading Advanced V2 Zeek Models...")
 scaler = joblib.load("scaler_multi.pkl")
@@ -67,6 +66,55 @@ if not hasattr(rf_model, 'monotonic_cst'):
 for est in rf_model.estimators_:
     if getattr(est, 'monotonic_cst', 'missing') == 'missing':
         est.monotonic_cst = None
+
+# --- Deep Learning Model (optional) ---
+dl_model = None
+dl_label_encoder = None
+ACTIVE_MODEL = "rf"  # Default: "rf" or "dl"
+
+def load_dl_model():
+    """Load TensorFlow DNN model if available."""
+    global dl_model, dl_label_encoder
+    dl_model_path = "dl_model_nslkdd.h5"
+    dl_label_path = "label_encoder_dl.pkl"
+    if os.path.exists(dl_model_path) and os.path.exists(dl_label_path):
+        try:
+            import tensorflow as tf
+            tf.get_logger().setLevel('ERROR')
+            dl_model = tf.keras.models.load_model(dl_model_path)
+            dl_label_encoder = joblib.load(dl_label_path)
+            print(f"[*] Deep Learning model loaded successfully (classes: {list(dl_label_encoder.classes_)})")
+            return True
+        except Exception as e:
+            print(f"[!] DL model load failed: {e}. Continuing with RF only.")
+            dl_model = None
+            return False
+    else:
+        print("[*] DL model not found — RF model active. Run 'python train_dl_model.py' to train DL model.")
+        return False
+
+load_dl_model()
+
+def predict_with_active_model(processed_df, raw_features):
+    """Run prediction using whichever model is currently active (RF or DL)."""
+    if ACTIVE_MODEL == "dl" and dl_model is not None:
+        # DL inference
+        input_data = processed_df.values.astype('float32')
+        dl_probs = dl_model.predict(input_data, verbose=0)
+        dl_class_idx = np.argmax(dl_probs, axis=1)[0]
+        prediction = dl_label_encoder.inverse_transform([dl_class_idx])[0]
+        confidence = float(np.max(dl_probs)) * 100
+        xai_details = explain_prediction(raw_features, processed_df, rf_model)
+        xai_details["model_used"] = "DNN (Deep Neural Network)"
+        xai_details["confidence"] = round(confidence, 1)
+        return prediction, xai_details
+    else:
+        # RF inference (default)
+        prediction = rf_model.predict(processed_df)[0]
+        xai_details = explain_prediction(raw_features, processed_df, rf_model)
+        xai_details["model_used"] = "Random Forest"
+        xai_details["confidence"] = None
+        return prediction, xai_details
 
 # Live Data Storage for fast UI
 live_logs = deque(maxlen=100)
@@ -221,8 +269,9 @@ def resource_cleanup_thread():
 
         # --- FIX 4: Cloud Sync & Backup ---
         try:
+            import cloud_recovery
             cloud_recovery.send_heartbeat()
-        except Exception:
+        except (ImportError, Exception):
             pass
 
 # ==========================================
@@ -551,8 +600,7 @@ def zeek_listener():
         df = pd.DataFrame([full_features])
         try:
             processed_df = live_preprocess(df)
-            prediction = rf_model.predict(processed_df)[0]
-            xai_details = explain_prediction(full_features, processed_df, rf_model)
+            prediction, xai_details = predict_with_active_model(processed_df, full_features)
         except Exception as e: 
             print(f"Prediction Error: {e}")
             continue
@@ -611,7 +659,9 @@ def favicon():
 def get_live_stats():
     return jsonify({
         "stats": stats,
-        "recent_logs": list(live_logs)[:100] if capture_active else [] 
+        "recent_logs": list(live_logs)[:100] if capture_active else [],
+        "active_model": ACTIVE_MODEL,
+        "dl_available": dl_model is not None
     })
 
 @app.route("/api/toggle_capture", methods=["POST"])
@@ -620,6 +670,31 @@ def toggle_capture():
     data = request.json
     capture_active = data.get("active", False)
     return jsonify({"status": "success", "capture_active": capture_active})
+
+@app.route("/api/switch_model", methods=["POST"])
+def switch_model():
+    """Switch between RF and DL models for inference."""
+    global ACTIVE_MODEL
+    data = request.json or {}
+    requested_model = data.get("model", "").lower()
+    
+    if requested_model not in ("rf", "dl"):
+        return jsonify({"status": "error", "message": "Invalid model. Use 'rf' or 'dl'."}), 400
+    
+    if requested_model == "dl" and dl_model is None:
+        return jsonify({
+            "status": "error", 
+            "message": "DL model not available. Run 'python train_dl_model.py' first."
+        }), 400
+    
+    ACTIVE_MODEL = requested_model
+    model_name = "Deep Neural Network (DNN)" if ACTIVE_MODEL == "dl" else "Random Forest (RF)"
+    print(f"[*] Active model switched to: {model_name}")
+    return jsonify({
+        "status": "success", 
+        "active_model": ACTIVE_MODEL,
+        "model_name": model_name
+    })
 
 @app.route("/api/storage_stats", methods=["GET"])
 def get_storage_stats():
@@ -727,8 +802,11 @@ def unblock_ip():
 def trigger_cloud_backup():
     """Triggers an immediate cloud backup routine."""
     try:
+        import cloud_recovery
         cloud_recovery.backup_to_cloud()
         return jsonify({"status": "success", "message": "Cloud backup triggered successfully"})
+    except ImportError:
+        return jsonify({"status": "error", "message": "cloud_recovery module not available"}), 400
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
 
@@ -736,8 +814,7 @@ if __name__ == "__main__":
     # Automatic Crash Recovery Check on Startup
     required_files = [DB_NAME, "rf_model_multi.pkl", "scaler_multi.pkl", "encoder_multi.pkl"]
     if any(not os.path.exists(f) for f in required_files):
-        print("[!] System crash or missing state detected. Triggering Automatic Cloud Recovery...")
-        cloud_recovery.restore_from_cloud()
+        print("[!] Missing model files detected. Please retrain models.")
 
     # Start Scapy live sniffer thread (captures real-time interface packets)
     sniffer_t = threading.Thread(target=scapy_live_sniffer, daemon=True)
@@ -750,4 +827,5 @@ if __name__ == "__main__":
     cleanup_t = threading.Thread(target=resource_cleanup_thread, daemon=True)
     cleanup_t.start()
     print("[*] Resource Cleanup Thread Online (conn.log rotation + SQLite pruning + RAM cleanup)")
+    print(f"[*] Active AI Model: {'DNN (Deep Learning)' if ACTIVE_MODEL == 'dl' else 'Random Forest'}")
     app.run(host="0.0.0.0", port=5000, debug=True, use_reloader=False)

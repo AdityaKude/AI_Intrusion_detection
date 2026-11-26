@@ -18,6 +18,50 @@ scaler = joblib.load("scaler_multi.pkl")
 encoder = joblib.load("encoder_multi.pkl")
 rf_model = joblib.load("rf_model_multi.pkl")
 
+# --- Deep Learning Model (optional) ---
+dl_model = None
+dl_label_encoder = None
+ACTIVE_MODEL = "rf"  # Default: "rf" or "dl"
+
+def load_dl_model():
+    """Load TensorFlow DNN model if available."""
+    global dl_model, dl_label_encoder
+    if os.path.exists("dl_model_nslkdd.h5") and os.path.exists("label_encoder_dl.pkl"):
+        try:
+            import tensorflow as tf
+            tf.get_logger().setLevel('ERROR')
+            dl_model = tf.keras.models.load_model("dl_model_nslkdd.h5")
+            dl_label_encoder = joblib.load("label_encoder_dl.pkl")
+            print(f"[*] DL model loaded (classes: {list(dl_label_encoder.classes_)})")
+            return True
+        except Exception as e:
+            print(f"[!] DL model load failed: {e}")
+            return False
+    else:
+        print("[*] DL model not found — RF active. Run 'python train_dl_model.py' to train.")
+        return False
+
+load_dl_model()
+
+def predict_with_active_model(processed_df, raw_features):
+    """Run prediction using whichever model is currently active."""
+    if ACTIVE_MODEL == "dl" and dl_model is not None:
+        input_data = processed_df.values.astype('float32')
+        dl_probs = dl_model.predict(input_data, verbose=0)
+        dl_class_idx = np.argmax(dl_probs, axis=1)[0]
+        prediction = dl_label_encoder.inverse_transform([dl_class_idx])[0]
+        confidence = float(np.max(dl_probs)) * 100
+        xai_details = explain_prediction(raw_features, processed_df, rf_model)
+        xai_details["model_used"] = "DNN (Deep Neural Network)"
+        xai_details["confidence"] = round(confidence, 1)
+        return prediction, xai_details
+    else:
+        prediction = rf_model.predict(processed_df)[0]
+        xai_details = explain_prediction(raw_features, processed_df, rf_model)
+        xai_details["model_used"] = "Random Forest"
+        xai_details["confidence"] = None
+        return prediction, xai_details
+
 # Live Data Storage
 live_logs = deque(maxlen=100)
 stats = {
@@ -119,15 +163,13 @@ def packet_callback(packet):
     df = pd.DataFrame([features])
     processed_df = live_preprocess(df)
     
-    prediction = rf_model.predict(processed_df)[0]
+    prediction, xai_details = predict_with_active_model(processed_df, features)
     result_label = prediction
     
     if result_label == "Normal":
         stats["normal_traffic"] += 1
     else:
         stats["attacks_detected"] += 1
-
-    xai_details = explain_prediction(features, processed_df, rf_model)
 
     log_entry = {
         "timestamp": time.strftime('%H:%M:%S'),
@@ -205,15 +247,13 @@ def simulate_packet():
     df = pd.DataFrame([features])
     processed_df = live_preprocess(df)
     
-    prediction = rf_model.predict(processed_df)[0]
+    prediction, xai_details = predict_with_active_model(processed_df, features)
     result_label = prediction
     
     if result_label == "Normal":
         stats["normal_traffic"] += 1
     else:
         stats["attacks_detected"] += 1
-
-    xai_details = explain_prediction(features, processed_df, rf_model)
 
     log_entry = {
         "timestamp": time.strftime('%H:%M:%S'),
@@ -255,7 +295,9 @@ def favicon():
 def get_live_stats():
     return jsonify({
         "stats": stats,
-        "recent_logs": list(live_logs)[:20]
+        "recent_logs": list(live_logs)[:20],
+        "active_model": ACTIVE_MODEL,
+        "dl_available": dl_model is not None
     })
 
 @app.route("/api/toggle_capture", methods=["POST"])
@@ -264,6 +306,20 @@ def toggle_capture():
     data = request.json
     capture_active = data.get("active", False)
     return jsonify({"status": "success", "capture_active": capture_active})
+
+@app.route("/api/switch_model", methods=["POST"])
+def switch_model():
+    """Switch between RF and DL models."""
+    global ACTIVE_MODEL
+    data = request.json or {}
+    requested_model = data.get("model", "").lower()
+    if requested_model not in ("rf", "dl"):
+        return jsonify({"status": "error", "message": "Invalid model. Use 'rf' or 'dl'."}), 400
+    if requested_model == "dl" and dl_model is None:
+        return jsonify({"status": "error", "message": "DL model not available. Run 'python train_dl_model.py' first."}), 400
+    ACTIVE_MODEL = requested_model
+    model_name = "Deep Neural Network (DNN)" if ACTIVE_MODEL == "dl" else "Random Forest (RF)"
+    return jsonify({"status": "success", "active_model": ACTIVE_MODEL, "model_name": model_name})
 
 @app.route("/api/predict", methods=["POST"])
 def api_predict():
