@@ -652,6 +652,39 @@ def zeek_listener():
         except Exception as db_err:
             print(f"[DB Notice] Non-blocking log insert warning: {db_err}")
 
+# ==========================================
+# FEATURE 3: USER AUTHENTICATION (Session-Based)
+# ==========================================
+app.secret_key = os.environ.get("FLASK_SECRET_KEY", "nids-sentinel-default-secret-key-change-me")
+
+AUTH_USERS = {}  # Loaded from env or defaults
+
+def load_auth_users():
+    """Load auth credentials from environment."""
+    global AUTH_USERS
+    admin_user = os.environ.get("ADMIN_USER", "admin")
+    admin_pass = os.environ.get("ADMIN_PASS", "admin123")
+    AUTH_USERS = {admin_user: admin_pass}
+
+load_auth_users()
+
+AUTH_ENABLED = os.environ.get("AUTH_ENABLED", "false").lower() == "true"
+
+from functools import wraps
+from flask import session, redirect, url_for
+
+def login_required(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if not AUTH_ENABLED:
+            return f(*args, **kwargs)
+        if not session.get("logged_in"):
+            if request.path.startswith("/api/"):
+                return jsonify({"status": "error", "message": "Authentication required"}), 401
+            return redirect("/login")
+        return f(*args, **kwargs)
+    return decorated
+
 # ================================
 # ROUTES
 # ================================
@@ -1110,38 +1143,6 @@ def check_rate_limit():
 
     rate_limit_cache[client_ip].append(now)
 
-# ==========================================
-# FEATURE 3: USER AUTHENTICATION (Session-Based)
-# ==========================================
-app.secret_key = os.environ.get("FLASK_SECRET_KEY", "nids-sentinel-default-secret-key-change-me")
-
-AUTH_USERS = {}  # Loaded from env or defaults
-
-def load_auth_users():
-    """Load auth credentials from environment."""
-    global AUTH_USERS
-    admin_user = os.environ.get("ADMIN_USER", "admin")
-    admin_pass = os.environ.get("ADMIN_PASS", "admin123")
-    AUTH_USERS = {admin_user: admin_pass}
-
-load_auth_users()
-
-AUTH_ENABLED = os.environ.get("AUTH_ENABLED", "false").lower() == "true"
-
-from functools import wraps
-from flask import session, redirect, url_for
-
-def login_required(f):
-    @wraps(f)
-    def decorated(*args, **kwargs):
-        if not AUTH_ENABLED:
-            return f(*args, **kwargs)
-        if not session.get("logged_in"):
-            if request.path.startswith("/api/"):
-                return jsonify({"status": "error", "message": "Authentication required"}), 401
-            return redirect("/login")
-        return f(*args, **kwargs)
-    return decorated
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
