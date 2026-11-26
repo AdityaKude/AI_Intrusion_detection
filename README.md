@@ -272,3 +272,132 @@ This project is licensed under the [MIT License](LICENSE).
 ```
 
 © 2026 Aditya Kude. All rights reserved.
+
+
+---
+
+## 🆕 Enterprise V3 — 20 New Features
+
+The Enterprise V3 release adds 20 production-grade features to NIDS Sentinel:
+
+| # | Feature | Description |
+|---|---------|-------------|
+| 1 | **Deep Learning (DNN) Integration** | Dual RF/DL model architecture — switch between Random Forest and a 4-layer Dense Neural Network in real-time via the dashboard. |
+| 2 | **PCAP File Upload & Analysis** | Upload `.pcap`/`.pcapng` files for offline analysis through the same ML pipeline with per-packet results. |
+| 3 | **User Authentication & Login** | Optional session-based login system with `@login_required` route protection, controlled via `AUTH_ENABLED` env var. |
+| 4 | **Email Alert Notifications** | Sends styled HTML email alerts via SMTP when IPS blocks an attacker (3-strike rule). |
+| 5 | **Alert Severity Levels** | Color-coded severity badges (None / Low / Medium / High / Critical) mapped to attack types. |
+| 6 | **Historical Trend Charts** | Chart.js time-series line chart showing Normal, DoS, and Probe trends from `/api/trends`. |
+| 7 | **CSV & JSON Report Export** | Export traffic logs as CSV download or full JSON incident report with blocked IPs and stats. |
+| 8 | **Attack Heatmap (24h)** | Interactive 24-hour heatmap grid visualization showing attack density by hour-of-day. |
+| 9 | **Dark / Light Theme Toggle** | CSS variable-based theme switcher with localStorage persistence. |
+| 10 | **Mobile Responsive Design** | CSS `@media` breakpoints at 1024px, 768px, and 480px for tablet and mobile layouts. |
+| 11 | **Anomaly Detection (Isolation Forest)** | One-click Isolation Forest anomaly detection on recent traffic with anomaly scores. |
+| 12 | **Custom Rule Engine** | Create, list, and delete custom detection rules (field/operator/threshold/action). |
+| 13 | **Multi-Interface Monitoring** | Lists available network interfaces via Scapy for interface selection. |
+| 14 | **SIEM Integration (CEF Export)** | Export logs in Common Event Format (CEF) for Splunk, Elastic, and other SIEM platforms. |
+| 15 | **Online Model Retraining** | One-click background model retraining with automatic model hot-reload. |
+| 16 | **Docker Compose** | Multi-container Docker setup with health checks and volume mounts. |
+| 17 | **CI/CD Pipeline (GitHub Actions)** | Automated lint, test, and build pipeline on push/PR via `.github/workflows/ci.yml`. |
+| 18 | **Unit & Integration Tests** | `pytest`-based test suite with fixtures and mocking in `tests/test_app.py`. |
+| 19 | **API Rate Limiting** | In-memory rate limiter (60 req/min/IP) protecting all endpoints via `@app.before_request`. |
+| 20 | **WebSocket Real-Time Updates** | Flask-SocketIO broadcasts new log entries to all connected dashboard clients. |
+
+---
+
+### 🌐 New API Endpoints
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/api/switch_model` | Switch between RF and DL models `{"model":"rf"}` or `{"model":"dl"}` |
+| `POST` | `/api/upload_pcap` | Upload and analyze a PCAP file through the ML pipeline |
+| `POST` | `/login` | Authenticate and create session (when `AUTH_ENABLED=true`) |
+| `GET`  | `/logout` | End authenticated session |
+| `GET`  | `/api/auth_status` | Check auth state (enabled, logged_in, username) |
+| `GET`  | `/api/trends` | Historical attack counts grouped by time bucket |
+| `GET`  | `/api/export/csv` | Export traffic logs as CSV download |
+| `GET`  | `/api/export/json_report` | Export full JSON incident report |
+| `GET`  | `/api/heatmap` | Attack counts by hour-of-day (24h grid) |
+| `POST` | `/api/anomaly_detect` | Run Isolation Forest anomaly detection on recent traffic |
+| `GET`  | `/api/rules` | List custom detection rules |
+| `POST` | `/api/rules` | Add a custom detection rule |
+| `DELETE`| `/api/rules/<id>` | Delete a custom rule by ID |
+| `GET`  | `/api/interfaces` | List available network interfaces |
+| `GET`  | `/api/export/syslog` | Export logs in CEF format for SIEM |
+| `POST` | `/api/retrain` | Trigger background model retraining |
+| `GET`  | `/api/ws_status` | Check WebSocket availability |
+
+---
+
+### 🔐 New Environment Variables
+
+Add these to your `.env` file (see [.env.example](.env.example)):
+
+```ini
+# Authentication (Feature 3)
+AUTH_ENABLED=false                              # Set to 'true' to enable login
+ADMIN_USER=admin                                # Admin username
+ADMIN_PASS=admin123                             # Admin password (change in production!)
+FLASK_SECRET_KEY=change-this-to-a-random-secret-key  # Session encryption key
+
+# Email Alerts (Feature 4)
+SMTP_HOST=smtp.gmail.com                        # SMTP server hostname
+SMTP_PORT=587                                   # SMTP server port
+SMTP_USER=                                      # SMTP login email
+SMTP_PASS=                                      # SMTP password or app password
+ALERT_EMAIL=                                    # Recipient email for alerts
+```
+
+---
+
+### 🐳 Running with Docker
+
+**Build and run with Docker Compose** (recommended):
+
+```bash
+# Build and start all services
+docker-compose up --build -d
+
+# View logs
+docker-compose logs -f nids-sentinel
+
+# Stop all services
+docker-compose down
+```
+
+**Or build and run manually**:
+
+```bash
+# Build the image
+docker build -t nids-sentinel:latest .
+
+# Run the container
+docker run -d \
+  --name nids-sentinel \
+  -p 5000:5000 \
+  --env-file .env \
+  -v nids-data:/app/database \
+  nids-sentinel:latest
+```
+
+Open **`http://localhost:5000`** to access the dashboard.
+
+---
+
+### 🧪 Running Tests
+
+Run the full test suite with coverage reporting:
+
+```bash
+# Run all tests
+pytest tests/ -v
+
+# Run with coverage report
+pytest tests/ -v --cov=. --cov-report=term-missing
+
+# Run a specific test file
+pytest tests/test_rate_limiting.py -v
+
+# Run the legacy verification suite
+python test_all_features.py
+```

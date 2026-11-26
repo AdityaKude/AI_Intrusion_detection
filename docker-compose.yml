@@ -1,0 +1,38 @@
+version: '3.8'
+
+services:
+  nids-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nids-sentinel
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./database:/app/database
+      - ./uploads:/app/uploads
+      - ./visualizations:/app/visualizations
+      - ./.env:/app/.env
+    environment:
+      - FLASK_SECRET_KEY=${FLASK_SECRET_KEY:-nids-sentinel-secret}
+      - AUTH_ENABLED=${AUTH_ENABLED:-false}
+      - ADMIN_USER=${ADMIN_USER:-admin}
+      - ADMIN_PASS=${ADMIN_PASS:-admin123}
+    restart: unless-stopped
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    network_mode: host
+    depends_on:
+      - nids-db
+
+  nids-db:
+    image: nouchka/sqlite3
+    container_name: nids-db
+    volumes:
+      - ./database:/data
+    command: tail -f /dev/null
+    restart: unless-stopped
+
+volumes:
+  db-data:
