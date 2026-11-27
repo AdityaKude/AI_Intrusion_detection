@@ -405,6 +405,13 @@
             gap: 1.25rem;
         }
 
+        /* Analytics Row - equal 3 columns */
+        .analytics-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 1.25rem;
+        }
+
         .card-panel {
             background: var(--bg-card);
             border: 1px solid var(--border-dim);
@@ -623,7 +630,7 @@
         /* Bottom Section: Threat Hunting & Active IPS Control Center */
         .bottom-grid {
             display: grid;
-            grid-template-columns: 2fr 1fr;
+            grid-template-columns: 1.5fr 1fr;
             gap: 1.25rem;
         }
 
@@ -887,6 +894,7 @@
         /* ===== Feature 10: Mobile Responsive ===== */
         @media (max-width: 1024px) {
             .mid-grid { grid-template-columns: 1fr 1fr; }
+            .analytics-grid { grid-template-columns: 1fr 1fr; }
             .bottom-grid { grid-template-columns: 1fr; }
             header { padding: 0.7rem 1rem; flex-wrap: wrap; gap: 0.5rem; }
             .nav-links { display: none; }
@@ -895,6 +903,7 @@
         @media (max-width: 768px) {
             .stats-grid { grid-template-columns: 1fr 1fr; }
             .mid-grid { grid-template-columns: 1fr; }
+            .analytics-grid { grid-template-columns: 1fr; }
             .main-container { padding: 1rem; }
             .header-right { flex-wrap: wrap; gap: 0.5rem; }
         }
@@ -923,12 +932,12 @@
         .pcap-modal-box { background: var(--bg-card); border: 1px solid var(--border-glow); border-radius: 16px; width: 90%; max-width: 700px; max-height: 80vh; padding: 2rem; overflow-y: auto; animation: modalPop 0.25s cubic-bezier(0.16,1,0.3,1); }
 
         /* ===== Feature 6: Trend Chart ===== */
-        .trend-chart-box { height: 220px; width: 100%; position: relative; }
+        .trend-chart-box { height: 240px; width: 100%; position: relative; }
 
         /* ===== Feature 8: Heatmap ===== */
-        .heatmap-grid { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; }
-        .heatmap-cell { aspect-ratio: 1; border-radius: 3px; display: flex; align-items: center; justify-content: center; font-size: 0.6rem; font-family: var(--font-mono); color: rgba(255,255,255,0.7); cursor: default; transition: transform 0.15s; min-height: 28px; }
-        .heatmap-cell:hover { transform: scale(1.3); z-index: 5; }
+        .heatmap-grid { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; }
+        .heatmap-cell { border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 0.6rem; font-family: var(--font-mono); color: rgba(255,255,255,0.8); cursor: default; transition: transform 0.15s; min-height: 32px; padding: 0.2rem; }
+        .heatmap-cell:hover { transform: scale(1.2); z-index: 5; box-shadow: 0 0 8px rgba(0,242,254,0.4); }
 
         /* ===== Feature 12: Custom Rules Panel ===== */
         .rule-form { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
@@ -1201,7 +1210,7 @@
         </div>
 
         <!-- Analytics & Tools Row (Features 2, 6, 7, 8, 11, 12, 13, 15) -->
-        <div class="mid-grid">
+        <div class="analytics-grid">
             <!-- Feature 6: Historical Trend Chart -->
             <div class="card-panel">
                 <div class="card-title-bar">
