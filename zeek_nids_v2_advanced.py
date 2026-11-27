@@ -1123,12 +1123,17 @@ def get_trends():
 # FEATURE 19: API RATE LIMITING
 # ==========================================
 rate_limit_cache = {}
-RATE_LIMIT_MAX = 60  # Max requests per minute per IP
+RATE_LIMIT_MAX = 120  # Max requests per minute per IP (accounts for 1/s dashboard polling)
 RATE_LIMIT_WINDOW = 60  # seconds
+# Endpoints exempt from rate limiting (high-frequency polling)
+RATE_LIMIT_EXEMPT = {"/api/live_stats", "/api/auth_status", "/favicon.ico", "/"}
 
 @app.before_request
 def check_rate_limit():
-    """Simple in-memory rate limiter."""
+    """Simple in-memory rate limiter. Exempts dashboard polling endpoints."""
+    if request.path in RATE_LIMIT_EXEMPT:
+        return  # Skip rate limiting for polling endpoints
+
     client_ip = request.remote_addr
     now = time.time()
 
