@@ -32,3 +32,13 @@ unsw_nb15_improvements/rf_model_unsw.pkl
 OFFICIAL_PROJECT_REPORT.md
 COMPLETE_50PAGE_MAJOR_PROJECT_REPORT.md
 
+
+# DL model files (regenerate with: python train_dl_model.py)
+dl_model_nslkdd.h5
+label_encoder_dl.pkl
+
+# Local backups
+backups/
+
+# Uploaded PCAP files
+uploads/
